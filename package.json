@@ -1,0 +1,11 @@
+{
+  "name": "jade-lattice-9",
+  "private": true,
+  "description": "Jade Lattice 9: free-play Sudoku PWA. Seeded puzzles with one solution, four levels graded by technique.",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "test:ui": "node tools/run-ui-tests.mjs",
+    "serve": "node tools/serve.mjs . 5194",
+    "kit": "node ../arcade-kit/sync.mjs ."
+  }
+}

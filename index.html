@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jade Lattice 9">
+<meta name="description" content="Jade Lattice 9: free-play Sudoku. Every puzzle has one solution; four levels graded by the techniques they need. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Jade Lattice 9</title>
+<script>try{const o=JSON.parse(localStorage.getItem('jadeLattice9')||'{}');if(['jade','ink','paper'].includes(o.theme))document.documentElement.dataset.theme=o.theme}catch{}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button class="icon" id="menuBtn" aria-label="Menu: new puzzle, look, stats and rules" title="Menu: new puzzle, look, stats and rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg></button>
+    <h1 class="brand" aria-label="Jade Lattice 9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg><span>JADE LATTICE</span><b>9</b></h1>
+    <button class="icon" id="pauseBtn" aria-label="Pause" title="Pause (P)"></button>
+  </header>
+
+  <div id="bar">
+    <div><small>Level</small><b id="vLevel">Easy</b></div>
+    <div><small>Time</small><b id="vTime">0:00</b></div>
+    <div><small id="lMist">Mistakes</small><b id="vMist">Check off</b></div>
+  </div>
+
+  <main id="stage" aria-label="Sudoku">
+    <div id="board">
+      <div id="grid" role="group" aria-label="Sudoku grid, 9 by 9"></div>
+      <div class="cover" id="pauseCover" hidden>
+        <div class="card"><h2>Paused</h2><p>The clock is stopped and the grid is hidden.</p><button class="wide" id="resume">Resume</button></div>
+      </div>
+      <div class="cover" id="doneCover" hidden>
+        <div class="card done">
+          <h2 id="doneTitle">Solved!</h2>
+          <p id="doneLine"></p>
+          <p class="best" id="doneBest" hidden>New best time</p>
+          <small>Next puzzle</small>
+          <div class="lvls" id="doneLevels"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="msg" role="status" aria-live="polite"><span></span></div>
+
+  <div id="tools">
+    <button class="tool" id="undo" title="Undo (Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 010 10h-3"/></svg><span>Undo</span></button>
+    <button class="tool" id="erase" title="Erase (Backspace)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H9.5L4 14.5a1.6 1.6 0 010-2.3L12.2 4a1.6 1.6 0 012.3 0l5 5a1.6 1.6 0 010 2.3L11 20"/><path d="M8 9.5l6.5 6.5"/></svg><span>Erase</span></button>
+    <button class="tool" id="notes" aria-pressed="false" title="Notes (N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="M13 7l4 4"/></svg><span>Notes <em id="notesState">off</em></span></button>
+    <button class="tool" id="hint" title="Hint (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0012 3z"/></svg><span>Hint <em id="hintCount">0</em></span></button>
+  </div>
+
+  <div id="pad" role="group" aria-label="Digits"></div>
+</div>
+
+<div id="fx" aria-hidden="true"></div>
+
+<dialog id="menu" aria-labelledby="menuTitle">
+  <div class="sheet">
+    <button class="close" id="menuClose" aria-label="Close">&times;</button>
+    <h2 id="menuTitle">Menu</h2>
+    <div class="mtabs" role="tablist" aria-label="Menu sections">
+      <button class="mtab" id="mt-play" role="tab" data-tab="play" aria-controls="tab-play" aria-selected="true">Play</button>
+      <button class="mtab" id="mt-look" role="tab" data-tab="look" aria-controls="tab-look" aria-selected="false" tabindex="-1">Look</button>
+      <button class="mtab" id="mt-stats" role="tab" data-tab="stats" aria-controls="tab-stats" aria-selected="false" tabindex="-1">Stats</button>
+      <button class="mtab" id="mt-rules" role="tab" data-tab="rules" aria-controls="tab-rules" aria-selected="false" tabindex="-1">Rules</button>
+      <button class="mtab" id="mt-more" role="tab" data-tab="more" aria-controls="tab-more" aria-selected="false" tabindex="-1">More</button>
+    </div>
+    <section class="mpanel" id="tab-play" role="tabpanel" aria-labelledby="mt-play">
+      <p class="now" id="nowPlaying"></p>
+      <h3>New puzzle</h3>
+      <div class="themes four" role="group" aria-label="Level" id="lvlOpts"></div>
+      <p id="lvlNote"></p>
+      <button class="side go wideb" id="newGame">New puzzle</button>
+      <div id="newConfirm" hidden>
+        <p id="newAsk"></p>
+        <div class="grid2"><button class="side" id="newNo">Keep playing</button><button class="side go" id="newYes">Start new</button></div>
+      </div>
+      <h3>Help while you play</h3>
+      <div class="opts">
+        <button class="opt" id="optCheck" role="switch" aria-checked="false"><span><b>Mistake check</b><small id="optCheckNote"></small></span><i></i></button>
+        <button class="opt" id="optAuto" role="switch" aria-checked="true"><span><b>Clear notes when placing</b><small>Placing a digit removes that digit from notes in its row, column and box.</small></span><i></i></button>
+      </div>
+      <h3>Keys</h3>
+      <p><kbd>1</kbd>&ndash;<kbd>9</kbd> place &middot; arrows move &middot; <kbd>Backspace</kbd> erase &middot; <kbd>N</kbd> notes &middot; <kbd>Z</kbd> undo &middot; <kbd>H</kbd> hint &middot; <kbd>P</kbd> pause</p>
+    </section>
+    <section class="mpanel" id="tab-look" role="tabpanel" aria-labelledby="mt-look" hidden>
+      <h3>Colours</h3>
+      <div class="themes three" role="group" aria-label="Colours">
+        <button class="theme themeopt" data-theme="jade" aria-pressed="true"><i></i>Jade</button>
+        <button class="theme themeopt" data-theme="ink" aria-pressed="false"><i></i>Ink</button>
+        <button class="theme themeopt" data-theme="paper" aria-pressed="false"><i></i>Paper</button>
+      </div>
+      <h3>Highlights</h3>
+      <div class="opts">
+        <button class="opt" id="optSame" role="switch" aria-checked="true"><span><b>Same digit</b><small>Every cell holding the digit you picked lights up, notes too.</small></span><i></i></button>
+        <button class="opt" id="optPeers" role="switch" aria-checked="true"><span><b>Row, column and box</b><small>Shade the row, column and box of the picked cell.</small></span><i></i></button>
+      </div>
+    </section>
+    <section class="mpanel" id="tab-stats" role="tabpanel" aria-labelledby="mt-stats" hidden>
+      <h3>Your puzzles</h3>
+      <table class="res" id="statsTable"></table>
+      <p><b>Played</b> counts every puzzle you made at least one move in, finished or not. <b>Solved</b> counts puzzles finished correctly. <b>Best time</b> is your fastest solve with no hints; solves with hints count as solved but never set a best time. <b>Hints</b> is the total used at that level. Kept on this device only.</p>
+    </section>
+    <section class="mpanel" id="tab-rules" role="tabpanel" aria-labelledby="mt-rules" hidden>
+      <h3>How to play</h3>
+      <ul>
+        <li>Fill every empty cell with a digit from 1 to 9 so that each row, each column and each 3&times;3 box holds every digit once.</li>
+        <li>Tap a cell, then a digit. Tap the same digit again to take it out. <b>Notes</b> mode writes small pencil marks instead.</li>
+        <li>A digit repeated in a row, column or box is always marked with a red underline: that is a plain clash, visible on the board.</li>
+        <li><b>Mistake check</b> (off unless you turn it on) also marks any digit that differs from the solution, and counts those as mistakes.</li>
+        <li><b>Hint</b> fills the picked cell with its correct digit (or, with no empty cell picked, the easiest empty cell). Hinted cells keep a small dot, and every hint is counted.</li>
+        <li>The clock runs only while the puzzle is on screen: it stops when paused, while the Menu is open and while the app is in the background.</li>
+      </ul>
+      <h3>Levels</h3>
+      <table class="odds" id="lvlTable"></table>
+      <p>Every puzzle has exactly one solution. It is made from a random seed and then solved by the game's own logical solver, step by step, always with the easiest technique that works; the level says which techniques that solve needed. The puzzle number (for example 2-0123456789) is the level and seed: the same number is always the same puzzle.</p>
+    </section>
+    <section class="mpanel" id="tab-more" role="tabpanel" aria-labelledby="mt-more" hidden>
+      <h3>Statistics</h3>
+      <p id="statNote"></p>
+      <button class="side wideb" id="statReset">Reset statistics</button>
+      <div id="statConfirm" hidden>
+        <p id="statAsk"></p>
+        <div class="grid2"><button class="side" id="statNo">Cancel</button><button class="side go" id="statYes">Reset</button></div>
+      </div>
+      <h3>Free play</h3>
+      <p>Free to play: no money, no ads, nothing to buy. Your puzzle in progress, settings and statistics are kept on this device only; a reload carries on with the same puzzle, notes and clock.</p>
+      <p class="ver" id="ver"></p>
+    </section>
+  </div>
+</dialog>
+
+<script src="js/engine.js"></script>
+<script src="js/version.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

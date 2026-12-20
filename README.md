@@ -1,0 +1,73 @@
+# Jade Lattice 9
+
+Free-play Sudoku in one page. Every puzzle has exactly one solution, and four levels are graded by the solving
+techniques each puzzle needs, not only by how many digits are given. Works offline and installs as an app (PWA).
+Free to play: no money, no ads, nothing to buy. Your puzzle in progress, settings and statistics are kept on your
+device under their own storage key (`jadeLattice9`), separate from Nightcap 21, Velvet River 6, Chime Rush 40 and
+Lucky Foil 5.
+
+## The levels
+
+| Level | Givens | What the solve needs |
+| --- | ---: | --- |
+| Easy | 36–40 | singles only (a cell with one possible digit, or a digit with one possible cell) |
+| Medium | 30–35 | singles and at least one locked-candidates step (pointing or claiming) |
+| Hard | 26–31 | at least one naked or hidden pair or triple, nothing harder |
+| Expert | 22–28 | at least one X-Wing, Swordfish or XY-Wing, nothing harder |
+
+## How a puzzle is made
+
+A seeded generator (seed from `crypto.getRandomValues`) fills a whole grid at random, then takes digits away in
+rotationally symmetric pairs, keeping a removal only if the puzzle still has exactly one solution. The game's own
+logical solver then works the puzzle the way a person would, always with the easiest technique that makes progress.
+A puzzle is kept only when its givens and the hardest technique it needed fit the level; otherwise another is made.
+The puzzle number (for example `3-0123456789`) is the level and the seed: the same number is always the same puzzle.
+
+## Playing
+
+- Tap a cell, then a digit; tap the same digit again to take it out. **Notes** writes pencil marks instead; placing
+  a digit clears it from the notes in its row, column and box (can be turned off). **Undo** steps back one move.
+- The digit pad shows how many of each digit are left to place.
+- A digit repeated in a row, column or box is always marked (a plain clash). **Mistake check** is off unless you turn
+  it on; then digits that differ from the solution turn red, and each one placed while it is on counts as a mistake.
+  The bar says "Check off" when it is off.
+- **Hint** fills the picked cell with its correct digit, or with no empty cell picked, the easiest one. Hinted cells
+  keep a dot, and every hint is counted (undoing a hint does not take it off the count).
+- The clock runs only while the puzzle is on screen: it stops when paused (which also hides the grid), while the Menu
+  is open, and while the app is in the background. A reload carries on with the same puzzle, notes, undo steps and clock.
+- Solving shows a wave across the grid, confetti and a card with your time; reduced motion turns the motion off.
+- Menu tabs: **Play** (new puzzle by level, asking first if one is in progress; mistake check; clearing notes),
+  **Look** (Jade, Ink or Paper colours; same-digit and row/column/box highlights), **Stats** (per level: played,
+  solved, best time without hints, hints used), **Rules**, **More** (reset statistics with a confirm step; the version line).
+- Keys: 1–9 place, arrows move, Backspace or Delete erase, N notes, Z (or Ctrl+Z) undo, H hint, P pause.
+
+## Files
+
+- `index.html` (page), `css/app.css`, `js/engine.js` (generator, solver, grader, checks; no DOM), `js/app.js` (screen, Menu).
+- `sw.js`, `precache.json`, `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: offline cache and install.
+- `tools/icons.html` draws the icons (`?save` with `npm run serve` running writes them).
+
+## Tests
+
+```
+npm test
+```
+
+Engine tests with `node:test`: 40 puzzles per level each have exactly one solution, the one stored with them; givens
+are in range and rotationally symmetric; the logical solver finishes every one at exactly its level's technique tier;
+the same seed gives the same puzzle; the solver solves a known puzzle and refuses broken grids; and a sample of 25
+seeds per level is timed (median and slowest are printed).
+
+UI tests run in a browser: `npm run serve`, then open http://127.0.0.1:5194/tests/ui.html. They play the real app in
+a frame through a `?test`-only hook that picks the seed: a new game, entering digits and highlights, notes, undo,
+mistake check, hints, solving a puzzle end to end (with and without hints), a full but wrong grid, reload, a damaged
+save, each level from the Menu, keys, pause, statistics reset, Look, and layout at 355x640, 412x915 and 1280x800
+(no scrolling, nothing cut off or overlapping, the grid square and centred). Your saved game is put back afterwards.
+
+Shared tooling comes from [arcade-kit](https://github.com/Evirtual/arcade-kit) (clone it next to this folder): `sw.js`,
+`js/version.js`, `tools/serve.mjs`, `tools/precache.mjs`, `tools/run-ui-tests.mjs` and `.github/workflows/deploy.yml`.
+Edit them there, then run `npm run kit` here.
+
+Deploys: every push to main runs the engine tests and the UI tests in headless Chromium on GitHub Actions. Only if they
+all pass is the commit published to GitHub Pages. The deploy stamps the commit id into `sw.js` (so installed copies
+update) and writes `version.json`, shown at the bottom of the Menu's More tab.

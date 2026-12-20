@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Jade Lattice 9 - UI tests</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:14px/1.4 system-ui,sans-serif;background:#111;color:#ddd;margin:16px}
+h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#999}
+table{border-collapse:collapse;width:100%;max-width:980px}td{padding:4px 8px;border-bottom:1px solid #333;vertical-align:top}
+.pass{color:#5ad17a}.fail{color:#ff6b6b;font-weight:600}
+#stage{position:fixed;right:8px;bottom:8px;border:1px solid #444;background:#000;transform-origin:100% 100%}
+#sum{font-weight:700;margin:8px 0}
+</style></head><body>
+<h1>Jade Lattice 9 &mdash; UI tests</h1>
+<p>Plays the real app in a frame through its <code>?test</code> hook, with puzzles from chosen seeds: a new game, entering digits, notes,
+undo, mistake check, hints, solving a puzzle end to end, reload, each level, keys, pause, stats reset, Look, and layout at 355&times;640,
+412&times;915 and 1280&times;800. Your saved game is put back when the run ends. Serve the folder (<code>npm run serve</code>) and open <code>/tests/ui.html</code>.</p>
+<div id="sum">Running&hellip;</div>
+<table id="out"></table>
+<iframe id="stage" title="app under test"></iframe>
+<script>
+const KEY = 'jadeLattice9';
+const backup = localStorage.getItem(KEY);
+const restore = () => backup == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, backup);
+addEventListener('pagehide', restore);   // leaving mid-run must not leave a test game behind
+const frame = document.getElementById('stage'), out = document.getElementById('out');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let W, errors = [];
+const $ = id => W.document.getElementById(id);
+const q = s => W.document.querySelector(s), qa = s => [...W.document.querySelectorAll(s)];
+const txt = id => $(id).textContent.trim();
+const ok = (c, m) => { if (!c) throw new Error(m); };
+const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); };
+const fresh = (over = {}) => JSON.stringify({ v: 1, level: 'easy', theme: 'jade', notes: false, opts: { check: false, auto: true, same: true, peers: true }, stats: {}, g: null, ...over });
+const SEED = 12345;
+
+async function open(w, h, saved = fresh(), seed = SEED) {
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  frame.style.transform = `scale(${Math.min(1, 320 / w, 460 / h)})`;
+  // unload the last app first: it saves on the way out, which must not overwrite the state set here
+  if (frame.src) await new Promise(r => { frame.onload = r; frame.src = 'about:blank'; });
+  if (saved !== null) localStorage.setItem(KEY, saved);
+  await new Promise(r => { frame.onload = r; frame.src = `../index.html?test&seed=${seed}&t=${Date.now()}`; });
+  W = frame.contentWindow; errors = [];
+  W.addEventListener('error', e => errors.push(e.message));
+  W.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  await W.document.fonts.ready;
+  W.__jl.fast = true;
+  await idle();
+}
+async function idle(max = 15000) {
+  const t = Date.now();
+  await sleep(20);
+  while (W.__jl.busy) { if (Date.now() - t > max) throw new Error('still busy after ' + max + 'ms'); await sleep(20); }
+  await sleep(20);
+}
+const S = () => W.__jl.S, E = () => W.__jl.E, G = () => S().g;
+const cell = i => q(`.cell[data-i="${i}"]`);
+const tap = async i => { cell(i).dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true })); await sleep(5); };
+const pad = async d => { const b = q(`.dig[data-d="${d}"]`); ok(!b.disabled, `digit ${d} is disabled`); b.click(); await sleep(5); };
+const click = async id => { const b = $(id); ok(!b.disabled, `#${id} is disabled`); b.click(); await idle(); };
+const key = async (k, o = {}) => { W.document.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o })); await sleep(5); };
+const empties = () => G().vals.map((v, i) => (E().decode(G().puzzle)[i] ? -1 : i)).filter(i => i >= 0);
+const givens = () => E().decode(G().puzzle).map((v, i) => (v ? i : -1)).filter(i => i >= 0);
+const sol = () => W.__jl.sol();
+const menu = async tab => { $('menuBtn').click(); await sleep(20); if (tab) { q('#mt-' + tab).click(); await sleep(10); } };
+const closeMenu = async () => { $('menuClose').click(); await idle(); };
+const wrongFor = i => { const s = sol()[i]; return s === 9 ? 1 : s + 1; };
+
+const results = [];
+async function t(name, fn) {
+  const row = out.insertRow();
+  try { await fn(); if (errors.length) throw new Error('page error: ' + errors.join(' | ')); row.innerHTML = `<td class="pass">pass</td><td>${name}</td><td></td>`; results.push(true); }
+  catch (e) { row.innerHTML = `<td class="fail">FAIL</td><td>${name}</td><td>${String(e.message).replace(/</g, '&lt;')}</td>`; results.push(false); console.error(name, e); }
+}
+
+// ---- layout checks ----
+const rect = el => el.getBoundingClientRect();
+const inside = (a, b, pad = 0.5) => a.left >= b.left - pad && a.right <= b.right + pad && a.top >= b.top - pad && a.bottom <= b.bottom + pad;
+const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+const mid = r => (r.left + r.right) / 2;
+function checkLayout(label) {
+  const d = W.document.documentElement, vw = W.innerWidth, vh = W.innerHeight;
+  ok(d.scrollHeight <= vh && d.scrollWidth <= vw, `${label}: page scrolls (${d.scrollWidth}x${d.scrollHeight} in ${vw}x${vh})`);
+  const view = { left: 0, top: 0, right: vw, bottom: vh };
+  const parts = ['.top', '#bar', '#stage', '#msg', '#tools', '#pad'].map(s => [s, rect(q(s))]);
+  for (const [s, r] of parts) ok(inside(r, view), `${label}: ${s} leaves the screen`);
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++)
+    ok(!overlap(parts[i][1], parts[j][1]), `${label}: ${parts[i][0]} overlaps ${parts[j][0]}`);
+  const axis = mid(rect(q('.top'))), b = rect($('board')), st = rect($('stage'));
+  // the grid: square, centred, as big as its space allows
+  ok(Math.abs(b.width - b.height) < 1, `${label}: grid is ${b.width.toFixed(1)}x${b.height.toFixed(1)}, not square`);
+  ok(inside(b, st, 1), `${label}: grid leaves its space`);
+  ok(Math.abs(b.width - Math.min(st.width, st.height)) < 1.5, `${label}: grid ${b.width.toFixed(0)}px in a ${st.width.toFixed(0)}x${st.height.toFixed(0)} space`);
+  ok(b.width >= Math.min(300, vw - 40), `${label}: grid only ${b.width.toFixed(0)}px`);
+  ok(Math.abs((b.top + b.bottom) / 2 - (st.top + st.bottom) / 2) <= 1.5, `${label}: grid not centred in its space`);
+  for (const s of ['.brand>span', '#bar', '#board', '#tools', '#pad', '#msg span'])
+    ok(Math.abs(mid(rect(q(s))) - axis) <= 1.5, `${label}: ${s} is ${(mid(rect(q(s))) - axis).toFixed(1)}px off the centre line`);
+  for (const s of ['.brand svg', '.brand b']) for (const btn of ['menuBtn', 'pauseBtn'])
+    ok(!overlap(rect(q(s)), rect($(btn))), `${label}: ${s} runs into #${btn}`);
+  // cells: 81, all square and the same size, inside the grid, digits and notes inside their cells
+  const cs = qa('.cell').map(rect);
+  eq(cs.length, 81, `${label}: cells`);
+  const w0 = cs[0].width;
+  for (const [i, r] of cs.entries()) {
+    ok(Math.abs(r.width - r.height) < 1 && Math.abs(r.width - w0) < 1.2, `${label}: cell ${i} is ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+    ok(inside(r, b, 1), `${label}: cell ${i} leaves the grid`);
+  }
+  for (const c of qa('.cell .v, .cell .nt i')) ok(inside(rect(c), rect(c.closest('.cell')), 1), `${label}: "${c.textContent}" spills out of its cell`);
+  for (const c of qa('.cell .v')) ok(rect(c).height >= 12, `${label}: a digit is only ${rect(c).height.toFixed(0)}px tall`);
+  // nothing cut off; tap targets at least 40px tall
+  for (const e of qa('#bar b, #bar small, .tool span, .dig b, .dig small'))
+    ok(e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(e.closest('#bar div, .tool, .dig')), 1), `${label}: "${e.textContent}" is cut off`);
+  const m = $('msg').firstElementChild;
+  ok(m.scrollHeight <= $('msg').clientHeight + 1 && m.scrollWidth <= $('msg').clientWidth, `${label}: message "${m.textContent}" is cut off`);
+  for (const e of qa('.tool, .dig, .icon')) { ok(rect(e).height >= 40, `${label}: ${e.id || e.textContent} is only ${rect(e).height.toFixed(0)}px tall`); ok(inside(rect(e), view), `${label}: ${e.id || e.textContent} off screen`); }
+  const pd = qa('.dig').map(rect);
+  ok(new Set(pd.map(r => Math.round(r.top))).size === 1, `${label}: digits are not on one row`);
+  ok(pd.every(r => r.width >= 28), `${label}: a digit button is only ${Math.min(...pd.map(r => r.width)).toFixed(0)}px wide`);
+  for (const c of qa('.cover:not([hidden]) .card')) {
+    ok(inside(rect(c), b, 1), `${label}: the card leaves the grid`);
+    for (const e of c.querySelectorAll('h2, p, button, small')) if (!e.hidden) ok(e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(c), 1), `${label}: card "${e.textContent}" is cut off`);
+  }
+}
+
+(async () => {
+  // Opened from disk (or a host that isolates frames) the page can't reach into the app frame, so no test
+  // could run. Say that instead of reporting failures that aren't about the app.
+  let blocked = location.protocol === 'file:' ? 'it was opened as a file' : '';
+  if (!blocked) {
+    try { await open(412, 915); void W.document.body; if (!W.__jl) blocked = 'the app\u2019s ?test hook is missing'; }
+    catch (e) { blocked = 'the browser blocks access to the app frame (' + e.name + ')'; }
+  }
+  if (blocked) {
+    restore();
+    const sum = document.getElementById('sum');
+    sum.className = 'fail';
+    sum.innerHTML = `Not run: ${blocked}. Nothing was tested. Run <code>npm run serve</code> and open
+      <a href="http://127.0.0.1:5194/tests/ui.html">http://127.0.0.1:5194/tests/ui.html</a>.`;
+    document.title = 'UI tests not run';
+    return;
+  }
+
+  await t('first visit: an Easy puzzle is made at once, with its number and givens; check off said plainly', async () => {
+    ok(G(), 'a puzzle'); eq(G().level, 'easy', 'level'); eq(G().seed, SEED, 'seed');
+    const n = givens().length, [lo, hi] = E().LEVELS.easy.givens;
+    ok(n >= lo && n <= hi, `${n} givens`);
+    eq(txt('msg'), `New Easy puzzle, No. 1-0000012345 \u00b7 ${n} givens`, 'message');
+    eq(txt('vLevel'), 'Easy', 'level shown'); eq(txt('vMist'), 'Check off', 'mistake check is off and says so');
+    eq(qa('.cell.given').length, n, 'givens drawn'); ok(qa('.cell.given').every(c => /^[1-9]$/.test(c.textContent)), 'givens are digits');
+    eq(E().count(E().decode(G().puzzle), 2), 1, 'one solution');
+    eq(G().counted, false, 'not counted as played before a move'); eq(S().stats.easy.played, 0, 'played 0');
+    for (let d = 1; d <= 9; d++) eq(q(`.dig[data-d="${d}"] small`).textContent, String(9 - G().vals.filter(v => v === d).length), `${d}: left to place`);
+    ok($('undo').disabled, 'nothing to undo');
+  });
+
+  await t('Menu: tabs Play, Look, Stats, Rules, More; arrow keys; levels table; version line at the bottom of More; clock stops', async () => {
+    await menu();
+    eq(qa('.mtab').map(b => b.textContent).join(), 'Play,Look,Stats,Rules,More', 'tabs');
+    const shown = () => qa('.mpanel').filter(p => !p.hidden).map(p => p.id).join();
+    eq(shown(), 'tab-play', 'opens on Play');
+    ok(/^Now playing: Easy No\. 1-0000012345/.test(txt('nowPlaying')), txt('nowPlaying'));
+    const t0 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t0 < 5, 'clock stopped while the Menu is open');
+    q('#mt-play').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); eq(shown(), 'tab-look', 'arrow key to Look');
+    q('#mt-rules').click(); eq(shown(), 'tab-rules', 'Rules');
+    eq(qa('#lvlTable tr').length, 5, 'four levels in the table');
+    ok(/Expert/.test(txt('lvlTable')) && /22\u201328/.test(txt('lvlTable')) && /X-Wing/.test(txt('lvlTable')), 'levels say givens and techniques');
+    q('#mt-more').click(); eq(shown(), 'tab-more', 'More');
+    const ver = $('ver');
+    ok(q('#tab-more').lastElementChild === ver, 'version line is last in More');
+    await sleep(150);
+    ok(/^Version/.test(ver.textContent), 'version text: ' + ver.textContent);
+    await closeMenu();
+  });
+
+  await t('entering digits: pick a cell, tap a digit; same digit and row/column/box light up; the same digit again takes it out', async () => {
+    await open(412, 915);
+    const [i] = empties(), d = sol()[i];
+    await tap(i);
+    ok(cell(i).classList.contains('sel'), 'selected');
+    eq(txt('msg'), `Row ${E().ROW(i) + 1} \u00b7 column ${E().COL(i) + 1}`, 'says where');
+    const peers = E().PEERS[i];
+    ok(peers.every(p => cell(p).classList.contains('peer') || cell(p).classList.contains('same')), 'row, column and box shaded');
+    const left = +q(`.dig[data-d="${d}"] small`).textContent;
+    await pad(d);
+    eq(G().vals[i], d, 'placed'); eq(cell(i).textContent, String(d), 'shown');
+    eq(+q(`.dig[data-d="${d}"] small`).textContent, left - 1, 'one fewer left');
+    const same = G().vals.map((v, k) => (v === d && k !== i ? k : -1)).filter(k => k >= 0);
+    ok(same.length && same.every(k => cell(k).classList.contains('same')), 'the same digit lights up elsewhere');
+    eq(G().counted, true, 'counted'); eq(S().stats.easy.played, 1, 'played 1');
+    await pad(d);
+    eq(G().vals[i], 0, 'tapped again: taken out'); ok(/taken out/.test(txt('msg')), txt('msg'));
+    const g0 = givens()[0], before = G().vals[g0];
+    await tap(g0); await pad(before === 9 ? 1 : before + 1);
+    eq(G().vals[g0], before, 'a given cannot change'); ok(/is a given/.test(txt('msg')), txt('msg'));
+    $('menuBtn').click(); await sleep(10); q('#mt-look').click(); $('optSame').click(); $('optPeers').click(); await closeMenu();
+    await tap(i); await pad(d);
+    eq(qa('.cell.same, .cell.peer').length, 0, 'highlights off in Look: nothing shaded');
+  });
+
+  await t('notes: pencil marks in an empty cell; placing a digit clears it from notes in its row, column and box', async () => {
+    await open(412, 915);
+    const e = empties(), i = e[0], d = sol()[i];
+    const j = e.find(k => k !== i && E().PEERS[i].includes(k));
+    await click('notes');
+    eq(S().notes, true, 'notes on'); eq($('notes').getAttribute('aria-pressed'), 'true', 'button pressed'); eq(txt('notesState'), 'on', 'says on');
+    await tap(j); await pad(d); await pad(wrongFor(j) === d ? (d % 9) + 1 : wrongFor(j));
+    eq(E().POP[G().notes[j]], 2, 'two notes'); eq(G().vals[j], 0, 'no digit');
+    ok(cell(j).querySelectorAll('.nt i').length === 9 && [...cell(j).querySelectorAll('.nt i')].filter(x => x.textContent).length === 2, 'drawn as two marks');
+    await pad(d); eq(E().POP[G().notes[j]], 1, 'tapping a note again removes it'); await pad(d);
+    await click('notes'); eq(txt('notesState'), 'off', 'says off');
+    await tap(i); await pad(d);
+    ok(!(G().notes[j] & E().BIT(d)), 'note cleared from the peer');
+    ok(G().notes[j], 'other notes stay');
+    await click('notes'); await tap(i); await pad(3);
+    ok(/Notes go in empty cells/.test(txt('msg')), 'no notes on a filled cell: ' + txt('msg'));
+  });
+
+  await t('undo: steps back one move at a time, notes cleared by a placement come back too', async () => {
+    await open(412, 915);
+    const e = empties(), i = e[0], d = sol()[i], j = e.find(k => k !== i && E().PEERS[i].includes(k));
+    await click('notes'); await tap(j); await pad(d); await click('notes');
+    await tap(i); await pad(d); await tap(e[2]); await pad(wrongFor(e[2]));
+    eq(G().undo.length, 3, 'three steps');
+    await click('undo'); eq(G().vals[e[2]], 0, 'last digit undone'); ok(/^Undone/.test(txt('msg')), txt('msg'));
+    await click('undo'); eq(G().vals[i], 0, 'placement undone'); ok(G().notes[j] & E().BIT(d), 'the cleared note is back');
+    await click('undo'); eq(G().notes[j], 0, 'note undone');
+    ok($('undo').disabled, 'nothing more to undo');
+  });
+
+  await t('mistakes: with the check off nothing is compared; on, wrong digits turn red and count; clashes always show', async () => {
+    await open(412, 915);
+    const e = empties(), i = e[0];
+    await tap(i); await pad(wrongFor(i));
+    ok(!cell(i).classList.contains('wrong'), 'check off: not marked'); eq(txt('vMist'), 'Check off', 'bar says check off'); eq(G().mistakes, 0, 'not counted');
+    await menu('play');
+    ok(/Off: your digits are not compared/.test(txt('optCheckNote')), txt('optCheckNote'));
+    $('optCheck').click(); await sleep(10);
+    eq($('optCheck').getAttribute('aria-checked'), 'true', 'switch on'); ok(/^On:/.test(txt('optCheckNote')), 'note says on');
+    await closeMenu();
+    ok(cell(i).classList.contains('wrong'), 'the wrong digit now shows red'); eq(txt('vMist'), '0', 'earlier digit not counted');
+    const k = e[1]; await tap(k); await pad(wrongFor(k));
+    eq(G().mistakes, 1, 'counted'); eq(txt('vMist'), '1', 'bar'); ok(/not right here: mistake 1/.test(txt('msg')), txt('msg'));
+    await tap(k); await pad(sol()[k]); ok(!cell(k).classList.contains('wrong'), 'fixed');
+    // a clash: the same digit as a given in the same row
+    const r = E().ROW(i), gi = givens().find(x => E().ROW(x) === r);
+    await tap(i); await pad(G().vals[gi]);
+    ok(cell(i).classList.contains('clash') && cell(gi).classList.contains('clash'), 'clash marked on both');
+  });
+
+  await t('hint: fills the picked cell with its digit, is counted and marked; undo keeps the count; no pick takes the easiest cell', async () => {
+    await open(412, 915);
+    const e = empties(), i = e[5];
+    await tap(i); await click('hint');
+    eq(G().vals[i], sol()[i], 'correct digit'); ok(cell(i).classList.contains('hinted'), 'marked as hinted');
+    eq(G().hints, 1, 'counted'); eq(txt('hintCount'), '1', 'shown on the button'); eq(S().stats.easy.hints, 1, 'in the stats');
+    ok(/^Hint: \d in row \d, column \d \u00b7 1 hint used$/.test(txt('msg')), txt('msg'));
+    await click('undo'); eq(G().vals[i], 0, 'undone'); eq(G().hints, 1, 'count stays'); ok(/count stays at 1/.test(txt('msg')), txt('msg'));
+    ok(!cell(i).classList.contains('hinted'), 'mark gone');
+    await key('Escape'); eq(G().sel, -1, 'nothing picked');
+    await click('hint');
+    const h = G().sel;
+    ok(h >= 0 && G().vals[h] === sol()[h], 'a cell was filled');
+    const right = G().vals.map((v, k) => (k === h ? 0 : v === sol()[k] ? v : 0));
+    eq(E().POP[E().options(right, h)], 1, 'it was a cell with one possible digit');
+    eq(G().hints, 2, 'two hints');
+  });
+
+  await t('solving a puzzle end to end: the last digit finishes it, the time is kept, stats count it, a best time is set', async () => {
+    await open(412, 915);
+    const s = sol(), e = empties();
+    for (const i of e.slice(0, -1)) { await tap(i); await pad(s[i]); }
+    ok(!G().done, 'not done before the last cell');
+    const last = e[e.length - 1];
+    await tap(last); await pad(s[last]); await idle();
+    ok(G().done, 'done'); eq(S().stats.easy.solved, 1, 'solved 1'); eq(S().stats.easy.played, 1, 'played 1');
+    ok(S().stats.easy.best != null && S().stats.easy.best === G().elapsed, 'best time set');
+    ok(!$('doneCover').hidden, 'the solved card shows'); eq(txt('doneTitle'), 'Solved!', 'title');
+    ok(txt('doneLine').startsWith('Easy \u00b7 ') && txt('doneLine').endsWith('no hints'), txt('doneLine'));
+    ok(!$('doneBest').hidden, 'new best time');
+    ok(/^Solved in \d+:\d\d/.test(txt('msg')), txt('msg'));
+    ok(qa('.dig').every(b => b.disabled) && $('hint').disabled && $('pauseBtn').disabled, 'nothing left to press but the next puzzle');
+    const t0 = G().elapsed; await sleep(300); eq(W.__jl.elapsed(), t0, 'clock stopped');
+    eq(qa('#doneLevels button').map(b => b.textContent).join(), 'Easy,Medium,Hard,Expert', 'next puzzle levels');
+    W.__jl.seed(777); q('#doneLevels button[data-lv="medium"]').click(); await idle();
+    eq(G().level, 'medium', 'a Medium puzzle'); eq(G().seed, 777, 'seed'); ok($('doneCover').hidden, 'card gone'); eq(txt('vLevel'), 'Medium', 'bar');
+  });
+
+  await t('a solve with hints counts as solved but sets no best time', async () => {
+    await open(412, 915);
+    const s = sol(), e = empties();
+    await tap(e[0]); await click('hint');
+    for (const i of e.slice(1)) { await tap(i); await pad(s[i]); }
+    await idle();
+    ok(G().done, 'done'); eq(S().stats.easy.solved, 1, 'solved'); eq(S().stats.easy.best, null, 'no best time');
+    ok($('doneBest').hidden, 'no best badge'); ok(/1 hint/.test(txt('doneLine')), txt('doneLine'));
+    await menu('stats');
+    const row = qa('#statsTable tr')[1].textContent;
+    ok(/^Easy11\u20141$/.test(row), 'stats row: ' + row);
+    await closeMenu();
+  });
+
+  await t('a full grid with a wrong digit is not solved, and says so', async () => {
+    await open(412, 915);
+    const s = sol(), e = empties();
+    for (const i of e.slice(0, -1)) { await tap(i); await pad(s[i]); }
+    const last = e[e.length - 1]; await tap(last); await pad(wrongFor(last));
+    ok(!G().done, 'not done'); ok(/Every cell is filled, but the grid is not solved/.test(txt('msg')), txt('msg'));
+  });
+
+  await t('reload keeps the puzzle, digits, notes, hints, undo steps, the picked cell and the clock', async () => {
+    await open(412, 915);
+    const e = empties();
+    await tap(e[0]); await pad(sol()[e[0]]);
+    await click('notes'); await tap(e[1]); await pad(4); await pad(7); await click('notes');
+    await tap(e[2]); await click('hint');
+    W.__jl.S.g.elapsed = 125000; W.__jl.save();
+    const was = JSON.stringify({ p: G().puzzle, v: G().vals, n: G().notes, h: G().hinted, u: G().undo.length });
+    await open(412, 915, null);
+    eq(JSON.stringify({ p: G().puzzle, v: G().vals, n: G().notes, h: G().hinted, u: G().undo.length }), was, 'same game');
+    eq(G().sel, e[2], 'same cell picked'); eq(G().hints, 1, 'hint count');
+    ok(G().elapsed >= 125000 && G().elapsed < 127000, 'clock carried on: ' + G().elapsed);
+    ok(/^Puzzle restored: Easy, 2:0\d on the clock$/.test(txt('msg')), txt('msg'));
+    ok(cell(e[2]).classList.contains('hinted'), 'hint mark kept');
+    await click('undo'); eq(G().vals[e[2]], 0, 'undo still works after reload');
+  });
+
+  await t('a damaged saved puzzle is not played: a new one starts and says why', async () => {
+    const g = { level: 'easy', seed: 1, puzzle: '1'.repeat(81), vals: Array(81).fill(1), notes: Array(81).fill(0) };
+    await open(412, 915, fresh({ g }), 4242);
+    eq(G().seed, 4242, 'a new puzzle'); ok(/could not be read, so a new one was started/.test(txt('msg')), txt('msg'));
+  });
+
+  for (const [n, lv] of ['easy', 'medium', 'hard', 'expert'].entries()) {
+    await t(`level ${n + 1}: ${lv}: a new puzzle from the Menu, givens in range, one solution, its techniques`, async () => {
+      await open(412, 915);
+      await tap(empties()[0]); await pad(sol()[empties()[0]]);   // a game in progress
+      await menu('play');
+      q(`.lvlopt[data-lv="${lv}"]`).click(); await sleep(10);
+      eq(q('.lvlopt[aria-pressed=true]').dataset.lv, lv, 'picked');
+      const L = E().LEVELS[lv];
+      eq(txt('lvlNote'), `${L.name}: ${L.givens[0]}\u2013${L.givens[1]} givens; needs ${L.says}.`, 'says what it means');
+      W.__jl.seed(1000 + n);
+      $('newGame').click(); await sleep(10);
+      ok(!$('newConfirm').hidden && $('newGame').hidden, 'asks before leaving a puzzle in progress');
+      ok(/stays counted as played, not solved/.test(txt('newAsk')), txt('newAsk'));
+      $('newNo').click(); await sleep(10); ok($('newConfirm').hidden, 'Keep playing');
+      $('newGame').click(); await sleep(10); $('newYes').click(); await idle();
+      eq(G().level, lv, 'level'); eq(G().seed, 1000 + n, 'seed'); eq(txt('vLevel'), L.name, 'bar');
+      const k = givens().length;
+      ok(k >= L.givens[0] && k <= L.givens[1], `${k} givens`);
+      eq(E().count(E().decode(G().puzzle), 2), 1, 'one solution');
+      eq(E().grade(E().decode(G().puzzle)).tier, L.tiers[0], 'technique tier');
+      eq(S().stats.easy.played, 1, 'the left puzzle stays played'); eq(S().stats[lv].played, lv === 'easy' ? 1 : 0, 'the new one is not counted before a move');
+      checkLayout(lv);
+    });
+  }
+
+  await t('keys: arrows move, digits place, Backspace erases, N notes, Z undo, H hint, P pause', async () => {
+    await open(412, 915);
+    await key('ArrowRight'); eq(G().sel, 40, 'first arrow picks the centre');
+    await key('ArrowUp'); eq(G().sel, 31, 'up'); await key('ArrowLeft'); eq(G().sel, 30, 'left'); await key('ArrowDown'); eq(G().sel, 39, 'down');
+    for (let k = 0; k < 9; k++) await key('ArrowRight'); eq(G().sel, 39, 'wraps around the row');
+    const i = empties()[0]; W.__jl.S.g.sel = i;
+    await key(String(sol()[i])); eq(G().vals[i], sol()[i], 'digit key');
+    await key('Backspace'); eq(G().vals[i], 0, 'Backspace erases');
+    await key('n'); eq(S().notes, true, 'N notes on'); await key('5'); ok(G().notes[i] & E().BIT(5), 'note by key'); await key('n');
+    await key('z'); eq(G().notes[i], 0, 'Z undoes');
+    await key('z', { ctrlKey: true }); eq(G().vals[i], sol()[i], 'Ctrl+Z undoes too');
+    await key('h'); eq(G().hints, 1, 'H hint');
+    await key('p'); ok(W.__jl.paused, 'P pauses'); await key('p'); ok(!W.__jl.paused, 'P resumes');
+  });
+
+  await t('pause: the grid is hidden, the clock stops, digits are off; Resume brings it back', async () => {
+    await open(412, 915);
+    await click('pauseBtn');
+    ok(!$('pauseCover').hidden, 'cover'); ok(qa('.cell').every(c => c.textContent === ''), 'grid hidden');
+    ok(qa('.dig').every(b => b.disabled), 'digits off'); eq($('pauseBtn').getAttribute('aria-label'), 'Resume', 'button says Resume');
+    const t0 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t0 < 5, 'clock stopped');
+    checkLayout('paused');
+    await click('resume');
+    ok($('pauseCover').hidden, 'back'); ok(qa('.cell.given').length > 0, 'grid shown');
+    const t1 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t1 > 200, 'clock running');
+  });
+
+  await t('Stats reset in More asks first; Cancel keeps them', async () => {
+    const stats = { easy: { played: 4, solved: 3, best: 300000, hints: 2 }, medium: { played: 1, solved: 0, best: null, hints: 0 } };
+    await open(412, 915, fresh({ stats }));
+    await menu('stats');
+    eq(qa('#statsTable tr')[1].textContent, 'Easy435:002', 'Easy row');
+    eq(qa('#statsTable tr')[2].textContent, 'Medium10\u20140', 'Medium row');
+    eq(qa('#statsTable tr')[5].textContent, 'All532', 'total row');
+    q('#mt-more').click(); await sleep(10);
+    $('statReset').click(); await sleep(10);
+    ok($('statReset').hidden && !$('statConfirm').hidden, 'confirm step');
+    ok(/can\u2019t be undone/.test(txt('statAsk')), txt('statAsk'));
+    $('statNo').click(); await sleep(10); eq(S().stats.easy.solved, 3, 'Cancel keeps them');
+    $('statReset').click(); await sleep(10); $('statYes').click(); await sleep(10);
+    eq(S().stats.easy.solved, 0, 'reset'); eq(S().stats.easy.best, null, 'best cleared');
+    ok(/Statistics reset/.test(txt('statNote')), txt('statNote'));
+    await closeMenu();
+  });
+
+  await t('Look: colours are kept and applied before the page paints', async () => {
+    await open(412, 915);
+    await menu('look');
+    q('.themeopt[data-theme="paper"]').click(); await sleep(10);
+    eq(W.document.documentElement.dataset.theme, 'paper', 'paper'); eq(S().theme, 'paper', 'saved');
+    await closeMenu();
+    await open(412, 915, null);
+    eq(W.document.documentElement.dataset.theme, 'paper', 'kept after reload');
+  });
+
+  for (const [w, h] of [[355, 640], [412, 915], [1280, 800]]) {
+    await t(`layout ${w}\u00d7${h}: new, with notes, mistakes and hints, paused, solved, and the Menu`, async () => {
+      await open(w, h, fresh({ opts: { check: true, auto: true, same: true, peers: true } }), 31337);
+      checkLayout('new');
+      const e = empties();
+      await click('notes');
+      for (const i of e.slice(0, 6)) { await tap(i); for (let d = 1; d <= 9; d++) await pad(d); }
+      await click('notes');
+      await tap(e[7]); await pad(wrongFor(e[7]));
+      await tap(e[8]); await click('hint');
+      await tap(e[0]);
+      checkLayout('notes and a mistake');
+      await click('pauseBtn'); checkLayout('paused'); await click('resume');
+      const s = sol();
+      for (const i of empties()) if (G().vals[i] !== s[i]) { await tap(i); await pad(s[i]); }
+      await idle(); ok(G().done, 'solved');
+      checkLayout('solved');
+      for (const th of ['ink', 'paper']) { W.__jl.S.theme = th; W.document.documentElement.dataset.theme = th; checkLayout(th); }
+      await menu();
+      const sheet = rect(q('#menu .sheet'));
+      ok(sheet.top >= 0 && sheet.bottom <= W.innerHeight + 1 && sheet.left >= 0 && sheet.right <= W.innerWidth + 1, 'menu sheet fits the screen');
+      ok(new Set(qa('.mtab').map(b => Math.round(rect(b).top))).size === 1 && qa('.mtab').every(b => inside(rect(b), sheet)), 'menu tabs fit on one row');
+      for (const tb of qa('.mtab')) {
+        tb.click(); await sleep(20);
+        for (const b of qa('.mpanel:not([hidden]) .theme, .mpanel:not([hidden]) .opt, .mpanel:not([hidden]) table, .mpanel:not([hidden]) .side')) {
+          if (b.closest('[hidden]')) continue;
+          b.scrollIntoView({ block: 'nearest' });
+          ok(inside(rect(b), rect(q('#menu .sheet'))), 'menu item fits: ' + b.textContent.slice(0, 40));
+          ok(b.scrollWidth <= b.clientWidth + 1, 'menu item not cut off: ' + b.textContent.slice(0, 40));
+        }
+      }
+      await closeMenu();
+    });
+  }
+
+  await new Promise(r => { frame.onload = r; frame.src = 'about:blank'; });   // unload the app before putting the saved game back
+  restore();
+  const pass = results.filter(Boolean).length;
+  const sum = document.getElementById('sum');
+  sum.textContent = `${pass} / ${results.length} passed`;
+  sum.className = pass === results.length ? 'pass' : 'fail';
+  document.title = sum.textContent;
+})();
+</script>
+</body></html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Jade Lattice 9 - icon maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@600&display=swap" rel="stylesheet">
+<style>body{background:#222;color:#ddd;font:14px system-ui;margin:16px}canvas{margin:6px;vertical-align:top;background:#444}</style>
+</head><body>
+<p>Draws the app icons. With <code>?save</code> and <code>npm run serve</code> running, it writes them into the project.</p>
+<div id="out"></div>
+<script>
+function draw(size, maskable) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), s = size;
+  const bg = g.createRadialGradient(s * .5, s * .28, 0, s * .5, s * .5, s * .78);
+  bg.addColorStop(0, '#2a6b52'); bg.addColorStop(.55, '#0f2a20'); bg.addColorStop(1, '#07110d');
+  g.fillStyle = bg;
+  if (maskable) g.fillRect(0, 0, s, s); else { g.beginPath(); g.roundRect(0, 0, s, s, s * .2); g.fill(); }
+  if (!maskable) { g.lineWidth = s * .018; g.strokeStyle = '#5fbf9788'; g.beginPath(); g.roundRect(s * .03, s * .03, s * .94, s * .94, s * .18); g.stroke(); }
+  const k = maskable ? .72 : 1;
+  g.save(); g.translate(s / 2, s / 2); g.scale(k, k);
+  // the lattice: a 3x3 grid of jade boxes
+  const w = s * .7, x0 = -w / 2, gap = s * .022, bw = (w - gap * 2) / 3;
+  g.shadowColor = '#000a'; g.shadowBlur = s * .05; g.shadowOffsetY = s * .02;
+  g.fillStyle = '#5fbf97'; g.beginPath(); g.roundRect(x0 - gap, x0 - gap, w + gap * 2, w + gap * 2, s * .07); g.fill();
+  g.shadowColor = 'transparent';
+  const glyphs = { 0: '5', 4: '', 8: '3', 2: '', 6: '' };
+  for (let b = 0; b < 9; b++) {
+    const bx = x0 + (b % 3) * (bw + gap), by = x0 + Math.floor(b / 3) * (bw + gap);
+    const center = b === 4;
+    const fg = g.createLinearGradient(bx, by, bx + bw, by + bw);
+    if (center) { fg.addColorStop(0, '#9af0cd'); fg.addColorStop(1, '#3fd6a0'); } else { fg.addColorStop(0, '#16392c'); fg.addColorStop(1, '#0c2219'); }
+    g.fillStyle = fg; g.beginPath(); g.roundRect(bx, by, bw, bw, s * .035); g.fill();
+    if (!center) {
+      g.strokeStyle = '#2b5244'; g.lineWidth = s * .006;
+      for (const t of [1, 2]) { g.beginPath(); g.moveTo(bx + bw * t / 3, by + s * .01); g.lineTo(bx + bw * t / 3, by + bw - s * .01); g.stroke(); g.beginPath(); g.moveTo(bx + s * .01, by + bw * t / 3); g.lineTo(bx + bw - s * .01, by + bw * t / 3); g.stroke(); }
+      if (glyphs[b]) { g.fillStyle = '#62e4b4'; g.font = `600 ${bw * .32}px Rubik`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyphs[b], bx + bw / 6, by + bw / 6 + bw * .02); }
+    }
+  }
+  // the 9 in the middle box
+  g.fillStyle = '#07110d'; g.font = `${bw * .72}px Bungee`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('9', 0, bw * .05);
+  g.restore();
+  return c;
+}
+const SETS = [['icon-192', 192, false], ['icon-512', 512, false], ['icon-maskable-512', 512, true], ['apple-touch-icon', 180, true]];
+Promise.all([document.fonts.load('40px Bungee'), document.fonts.load('600 40px Rubik')]).then(async () => {
+  const save = new URLSearchParams(location.search).has('save');
+  const log = [];
+  for (const [name, size, mask] of SETS) {
+    const c = draw(size, mask); c.title = name; document.getElementById('out').append(c);
+    if (save) {
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      const res = await fetch('/__icon/' + name + '.png', { method: 'PUT', body: blob });
+      log.push(name + ': ' + res.status);
+    }
+  }
+  document.title = save ? 'saved ' + log.join(', ') : 'drawn';
+});
+</script>
+</body></html>
