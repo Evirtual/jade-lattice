@@ -14,14 +14,14 @@ function draw(size, maskable) {
   g.fillStyle = bg;
   if (maskable) g.fillRect(0, 0, s, s); else { g.beginPath(); g.roundRect(0, 0, s, s, s * .2); g.fill(); }
   if (!maskable) { g.lineWidth = s * .018; g.strokeStyle = '#5fbf9788'; g.beginPath(); g.roundRect(s * .03, s * .03, s * .94, s * .94, s * .18); g.stroke(); }
-  const k = maskable ? .72 : 1;
+  const k = maskable ? .8 : 1;
   g.save(); g.translate(s / 2, s / 2); g.scale(k, k);
   // the lattice: a 3x3 grid of jade boxes
-  const w = s * .7, x0 = -w / 2, gap = s * .022, bw = (w - gap * 2) / 3;
+  const w = s * .76, x0 = -w / 2, gap = s * .022, bw = (w - gap * 2) / 3;
   g.shadowColor = '#000a'; g.shadowBlur = s * .05; g.shadowOffsetY = s * .02;
   g.fillStyle = '#5fbf97'; g.beginPath(); g.roundRect(x0 - gap, x0 - gap, w + gap * 2, w + gap * 2, s * .07); g.fill();
   g.shadowColor = 'transparent';
-  const glyphs = { 0: '5', 4: '', 8: '3', 2: '', 6: '' };
+  
   for (let b = 0; b < 9; b++) {
     const bx = x0 + (b % 3) * (bw + gap), by = x0 + Math.floor(b / 3) * (bw + gap);
     const center = b === 4;
@@ -31,7 +31,6 @@ function draw(size, maskable) {
     if (!center) {
       g.strokeStyle = '#2b5244'; g.lineWidth = s * .006;
       for (const t of [1, 2]) { g.beginPath(); g.moveTo(bx + bw * t / 3, by + s * .01); g.lineTo(bx + bw * t / 3, by + bw - s * .01); g.stroke(); g.beginPath(); g.moveTo(bx + s * .01, by + bw * t / 3); g.lineTo(bx + bw - s * .01, by + bw * t / 3); g.stroke(); }
-      if (glyphs[b]) { g.fillStyle = '#62e4b4'; g.font = `600 ${bw * .32}px Rubik`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyphs[b], bx + bw / 6, by + bw / 6 + bw * .02); }
     }
   }
   // the 9 in the middle box
