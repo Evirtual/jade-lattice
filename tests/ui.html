@@ -407,6 +407,7 @@ function checkLayout(label) {
     await closeMenu();
     await open(412, 915, null);
     eq(W.document.documentElement.dataset.theme, 'paper', 'kept after reload');
+    eq(W.document.querySelector('meta[name=theme-color]').content, W.getComputedStyle(W.document.documentElement).getPropertyValue('--glow').trim(), 'status bar colour = top of the page');
   });
 
   for (const [w, h] of [[355, 640], [412, 915], [1280, 800]]) {

@@ -7,7 +7,8 @@ const $ = id => document.getElementById(id);
 const L = lv => E.LEVELS[lv];
 const randSeed = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] || 1; };
 const THEMES = ['jade', 'ink', 'paper'];
-const THEME_BG = { jade: '#07110d', ink: '#0b0a14', paper: '#efe8d8' };
+// the browser and status bar take the colour at the top of the page, so they meet it without a seam
+const THEME_BG = { jade: '#1c4b39', ink: '#33265a', paper: '#fffaf0' };
 const rc = i => `row ${E.ROW(i) + 1}, column ${E.COL(i) + 1}`;
 
 // ---------- state + storage ----------
