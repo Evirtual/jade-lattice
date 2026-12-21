@@ -38,9 +38,9 @@ button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 
 /* the bar: level, clock, mistakes */
 #bar{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;width:100%;max-width:520px;margin:0 auto;border-radius:14px;overflow:hidden;background:var(--deep);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
-#bar div{padding:6px 6px 7px;text-align:center;overflow:hidden}
+#bar div{padding:9px 6px 10px;text-align:center;overflow:hidden}
 #bar div+div{border-left:1px solid color-mix(in srgb,var(--acc) 22%,transparent)}
-#bar small{display:block;font:600 10.5px/1 Rubik;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:4px;white-space:nowrap}
+#bar small{display:block;font:600 10.5px/1 Rubik;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:7px;white-space:nowrap}
 #bar b{display:block;font:700 clamp(14px,2.3dvh,18px)/1.15 Rubik;color:var(--ink);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 #bar b.off{color:var(--dim);font-weight:500}
 #bar b.bad{color:var(--bad)}
@@ -107,7 +107,7 @@ button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 .tool{height:clamp(44px,6.4dvh,54px);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   background:var(--side);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);font:600 12px/1 Rubik;white-space:nowrap;transition:transform .1s,background .2s}
 .tool svg{width:21px;height:21px;color:var(--acc)}
-.tool em{font-style:normal;padding:1px 5px;border-radius:6px;background:var(--deep);color:var(--dim);font-weight:700}
+.tool em{font-style:normal;padding:2px 6px;border-radius:6px;background:var(--deep);color:var(--dim);font-weight:700}
 .tool:not(:disabled):hover{background:var(--side2)}
 .tool:not(:disabled):active{transform:translateY(2px)}
 .tool:disabled{opacity:.4}
@@ -118,7 +118,7 @@ button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 .dig{height:clamp(48px,7.2dvh,60px);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   background:linear-gradient(color-mix(in srgb,var(--acc) 22%,var(--side)),var(--side));border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 25%,#000);transition:transform .1s,opacity .2s}
 .dig b{font:600 clamp(19px,3.1dvh,25px)/1 Rubik;color:var(--ink)}
-.dig small{font:600 9.5px/1 Rubik;color:var(--dim);letter-spacing:.02em}
+.dig small{margin-top:2px;font:600 9.5px/1 Rubik;color:var(--dim);letter-spacing:.02em}
 .dig.full{opacity:.42;box-shadow:none}
 .dig.note b{color:var(--acc2);font-size:clamp(15px,2.4dvh,19px)}
 .dig:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--acc) 25%,#000)}
