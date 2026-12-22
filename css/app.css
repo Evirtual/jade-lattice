@@ -199,3 +199,5 @@ dialog::backdrop{background:#000a}
 .appname{font-weight:600;opacity:.85}.ver.appname+.ver{margin-top:2px}
 /* the title alone, as big as the room between the header buttons allows (at least 14px of space on each side), up to 24px */
 .top{container-type:inline-size}.brand{font-size:clamp(14px,calc((100cqw - 116px) / 8.11),24px)}
+/* keyboard hints only where there is a keyboard: on a touch screen the letters under the buttons and the menu's Keys list mean nothing */
+@media (hover:none) and (pointer:coarse){.act small,.keys{display:none}}
