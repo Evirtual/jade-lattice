@@ -192,3 +192,7 @@ dialog::backdrop{background:#000a}
   .brand{font-size:26px}
   #msg{font-size:15px;height:36px}
 }
+/* label and amount: each line trimmed to its letters (top of the capitals to the baseline), so the three gaps, edge to label, label to amount and amount to edge, are the same size as seen */
+@supports (text-box:trim-both cap alphabetic){#bar div{padding:12px 6px}#bar small{text-box:trim-both cap alphabetic;margin-bottom:12px}#bar b{text-box:trim-both cap alphabetic;overflow-x:clip;overflow-y:visible}}
+/* in each cell the label sits at the top and the amount at the bottom: an amount shrunk to fit keeps the same baseline and the same gap below */
+@supports (text-box:trim-both cap alphabetic){#bar>div{display:flex;flex-direction:column;justify-content:space-between}}
