@@ -92,10 +92,11 @@ function checkLayout(label) {
   ok(Math.abs(b.width - Math.min(st.width, st.height)) < 1.5, `${label}: grid ${b.width.toFixed(0)}px in a ${st.width.toFixed(0)}x${st.height.toFixed(0)} space`);
   ok(b.width >= Math.min(300, vw - 40), `${label}: grid only ${b.width.toFixed(0)}px`);
   ok(Math.abs((b.top + b.bottom) / 2 - (st.top + st.bottom) / 2) <= 1.5, `${label}: grid not centred in its space`);
-  for (const s of ['.brand>span', '#bar', '#board', '#tools', '#pad', '#msg span'])
+  for (const s of ['#bar', '#board', '#tools', '#pad', '#msg span'])
     ok(Math.abs(mid(rect(q(s))) - axis) <= 1.5, `${label}: ${s} is ${(mid(rect(q(s))) - axis).toFixed(1)}px off the centre line`);
-  for (const s of ['.brand svg', '.brand b']) for (const btn of ['menuBtn', 'pauseBtn'])
-    ok(!overlap(rect(q(s)), rect($(btn))), `${label}: ${s} runs into #${btn}`);
+  { const tt = W.document.querySelector('.brand>span').getBoundingClientRect(), tp = W.document.querySelector('.top').getBoundingClientRect(), off = (tt.left + tt.right) / 2 - (tp.left + tp.right) / 2;
+    ok(Math.abs(off) <= 1.5, `${label}: the title is ${off.toFixed(1)}px off the middle of the header`);
+    for (const b of W.document.querySelectorAll('.top button')) if (b.offsetParent) ok(!overlap(tt, b.getBoundingClientRect()), `${label}: the title runs into #${b.id}`); }
   // cells: 81, all square and the same size, inside the grid, digits and notes inside their cells
   const cs = qa('.cell').map(rect);
   eq(cs.length, 81, `${label}: cells`);
