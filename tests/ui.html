@@ -277,6 +277,13 @@ function checkLayout(label) {
     ok(!$('doneCover').hidden, 'the solved card shows'); eq(txt('doneTitle'), 'Solved!', 'title');
     ok(txt('doneLine').startsWith('Easy \u00b7 ') && txt('doneLine').endsWith('no hints'), txt('doneLine'));
     ok(!$('doneBest').hidden, 'new best time');
+    await sleep(30);
+    { const c = $('cel'), r = c.getBoundingClientRect(); ok(!c.hidden, 'the whole screen celebrates');
+      ok(Math.abs(r.width - W.innerWidth) < 1 && Math.abs(r.height - W.innerHeight) < 1, 'it covers the whole screen');
+      eq(txt('celTitle'), 'New best!', 'a first solve is a best time'); ok(/^Easy \u00b7 No\.\u00a0\S+$/.test(txt('celLine')), 'level and puzzle: ' + txt('celLine'));
+      eq(txt('celAmt'), W.__jl.E.fmtTime(G().elapsed), 'the time'); ok(/^no hintsbest Easy time \d+:\d\d$/.test(txt('celSub')), txt('celSub'));
+      const t = $('celTitle'); ok(t.scrollWidth <= t.clientWidth + .5, 'the title fits on one line');
+      c.click(); ok(c.hidden, 'a tap closes it'); ok(!$('doneCover').hidden, 'the solved card waits underneath'); }
     ok(/^Solved in \d+:\d\d/.test(txt('msg')), txt('msg'));
     ok(qa('.dig').every(b => b.disabled) && $('hint').disabled && $('pauseBtn').disabled, 'nothing left to press but the next puzzle');
     const t0 = G().elapsed; await sleep(300); eq(W.__jl.elapsed(), t0, 'clock stopped');
@@ -484,6 +491,28 @@ function checkLayout(label) {
   }
 
   await new Promise(r => { frame.onload = r; frame.src = 'about:blank'; });   // unload the app before putting the saved game back
+  await t('celebration at 355 wide: the title and amount stay on one line; a small line may wrap, but never leaves one word alone', async () => {
+    await open(355, 640);
+    // the words of an element grouped by the line they sit on
+    const rows = x => {
+      const out = new Map(), tw = W.document.createTreeWalker(x, 4), rg = W.document.createRange();
+      for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(/\S+/g)) {
+        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+        const top = Math.round(rg.getBoundingClientRect().top / 4); out.set(top, (out.get(top) || 0) + 1);
+      }
+      return [...out.values()];
+    };
+    for (const o of [{ title: 'New best!', line: 'Expert \u00b7 No. 9999-9999', text: '1:59:59', sub: ['12 hints used', 'best Expert time 1:59:59'], rc: '#5fe0a8' }]) {
+      W.__jl.celebrate(o); await sleep(30);
+      for (const id of ['celTitle', 'celAmt']) { const x = $(id); ok(x.scrollWidth <= x.clientWidth + .5 && rows(x).length === 1, `${id} "${x.textContent}" on one line (${W.getComputedStyle(x).fontSize})`); }
+      for (const x of [$('celLine'), ...qa('#celSub span')]) {
+        const r = rows(x), words = r.reduce((a, b) => a + b, 0);
+        ok(x.scrollWidth <= x.clientWidth + .5 && (words < 2 || r.every(n => n >= 2)), `"${x.textContent}": no lone word (${r.join(' + ')})`);
+      }
+      $('cel').click(); ok($('cel').hidden, 'closed');
+    }
+  });
+
   restore();
   const pass = results.filter(Boolean).length;
   const sum = document.getElementById('sum');
