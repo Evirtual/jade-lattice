@@ -283,7 +283,8 @@ function checkLayout(label) {
       eq(txt('celTitle'), 'New best!', 'a first solve is a best time'); ok(/^Easy \u00b7 No\.\u00a0\S+$/.test(txt('celLine')), 'level and puzzle: ' + txt('celLine'));
       eq(txt('celAmt'), W.__jl.E.fmtTime(G().elapsed), 'the time'); ok(/^no hintsbest Easy time \d+:\d\d$/.test(txt('celSub')), txt('celSub'));
       const t = $('celTitle'); ok(t.scrollWidth <= t.clientWidth + .5, 'the title fits on one line');
-      c.click(); ok(c.hidden, 'a tap closes it'); ok(!$('doneCover').hidden, 'the solved card waits underneath'); }
+      eq(W.document.querySelector('meta[name=theme-color]').content, '#000000', 'status bar is black like the top of the celebration');
+      c.click(); ok(c.hidden, 'a tap closes it'); eq(W.document.querySelector('meta[name=theme-color]').content, W.getComputedStyle(W.document.documentElement).getPropertyValue('--glow').trim(), 'status bar back to the theme after it closes'); ok(!$('doneCover').hidden, 'the solved card waits underneath'); }
     ok(/^Solved in \d+:\d\d/.test(txt('msg')), txt('msg'));
     ok(qa('.dig').every(b => b.disabled) && $('hint').disabled && $('pauseBtn').disabled, 'nothing left to press but the next puzzle');
     const t0 = G().elapsed; await sleep(300); eq(W.__jl.elapsed(), t0, 'clock stopped');

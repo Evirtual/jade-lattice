@@ -438,8 +438,10 @@ function confirmStats(on) {
 }
 function applyTheme() {
   document.documentElement.dataset.theme = S.theme;
-  document.querySelector('meta[name=theme-color]').content = THEME_BG[S.theme];
+  statusBar(THEME_BG[S.theme]);
 }
+// the phone's status bar (clock, battery) takes the colour at the top of what is on screen
+function statusBar(c) { document.querySelector('meta[name=theme-color]').content = c; }
 
 // ---------- wiring ----------
 buildGrid();
@@ -531,7 +533,7 @@ function celebrate(o) {
   q('#celSub').replaceChildren(...(o.sub || []).map(t => Object.assign(document.createElement('span'), { textContent: t })));
   const final = o.amount != null ? '+' + fmt(o.amount) : o.text || '';
   cel.dataset.quiet = o.quiet ? '1' : '';
-  cel.hidden = false; cel.classList.remove('in', 'pulse'); void cel.offsetWidth; if (!CEL_FAST()) cel.classList.add('in');   // tests see it settled
+  cel.hidden = false; statusBar('#000000'); cel.classList.remove('in', 'pulse'); void cel.offsetWidth; if (!CEL_FAST()) cel.classList.add('in');   // tests see it settled
   // the title and the amount keep to one line (smaller if they must); the small lines may wrap, but balanced, so no word is left alone
   celFit(q('#celTitle')); amt.textContent = final; celFit(amt);
   celNoLone(q('#celLine')); q('#celSub').querySelectorAll('span').forEach(celNoLone);
@@ -570,7 +572,7 @@ function celebrate(o) {
     const tap = () => {
       if (counting) { rate = Math.max(rate, (1 - pos) / 600); return; }
       if (!CEL_FAST() && performance.now() - shownAt < 700) return;   // the result stays up a moment before a tap can close it
-      alive = false; cel.hidden = true; cel.onclick = null; removeEventListener('keydown', key, true); done();
+      alive = false; cel.hidden = true; statusBar(THEME_BG[S.theme]); cel.onclick = null; removeEventListener('keydown', key, true); done();
     };
     const key = e => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); tap(); } };
     cel.onclick = tap; addEventListener('keydown', key, true);
