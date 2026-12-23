@@ -401,6 +401,8 @@ function checkLayout(label) {
     W.getSelection().removeAllRanges();
     for (const ty of ['mousedown', 'mouseup', 'click', 'mousedown', 'mouseup', 'click', 'dblclick']) c.dispatchEvent(new W.MouseEvent(ty, at));
     eq(String(W.getSelection()), '', 'a double-click selects nothing');
+    q('#menuBtn').click(); await sleep(50); const d = q('dialog[open]'); ok(!!d, 'Menu open');
+    W.getSelection().selectAllChildren(d); eq(String(W.getSelection()), '', 'nothing in the open Menu can be selected'); W.getSelection().removeAllRanges(); await closeMenu();
     const g = new W.Event('gesturestart', { cancelable: true }); W.document.dispatchEvent(g); ok(g.defaultPrevented, 'iPhone pinch gesture stopped');
   });
   await t('Stats reset in More asks first; Cancel keeps them', async () => {
