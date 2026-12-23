@@ -615,3 +615,5 @@ try { if ('serviceWorker' in navigator && !TEST && (location.protocol === 'https
 })();
 
 showVersion(document.getElementById('ver'));
+// iPhone Safari ignores user-scalable=no, so stop its pinch gestures here
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });

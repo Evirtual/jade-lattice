@@ -390,6 +390,19 @@ function checkLayout(label) {
     const t1 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t1 > 200, 'clock running');
   });
 
+  await t('no zoom, no word selection, no copy menu: double-tapping cells is safe', async () => {
+    await open(412, 915);
+    const vp = W.document.querySelector('meta[name=viewport]').content;
+    ok(/user-scalable=no/.test(vp) && /maximum-scale=1\b/.test(vp), 'viewport: ' + vp);
+    const h = W.getComputedStyle(W.document.documentElement);
+    eq(h.touchAction, 'pan-x pan-y', 'no pinch or double-tap zoom');
+    eq(h.userSelect || h.webkitUserSelect, 'none', 'no word selection');
+    const c = qa('.cell')[40], r = c.getBoundingClientRect(), at = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, detail: 2 };
+    W.getSelection().removeAllRanges();
+    for (const ty of ['mousedown', 'mouseup', 'click', 'mousedown', 'mouseup', 'click', 'dblclick']) c.dispatchEvent(new W.MouseEvent(ty, at));
+    eq(String(W.getSelection()), '', 'a double-click selects nothing');
+    const g = new W.Event('gesturestart', { cancelable: true }); W.document.dispatchEvent(g); ok(g.defaultPrevented, 'iPhone pinch gesture stopped');
+  });
   await t('Stats reset in More asks first; Cancel keeps them', async () => {
     const stats = { easy: { played: 4, solved: 3, best: 300000, hints: 2 }, medium: { played: 1, solved: 0, best: null, hints: 0 } };
     await open(412, 915, fresh({ stats }));
