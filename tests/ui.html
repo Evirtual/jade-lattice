@@ -306,6 +306,24 @@ function checkLayout(label) {
     eq(G().level, 'medium', 'a Medium puzzle'); eq(G().seed, 777, 'seed'); ok($('doneCover').hidden, 'card gone'); eq(txt('vLevel'), 'Medium', 'bar');
   });
 
+  await t('a new puzzle started from the Menu in the second before the celebration: the old celebration never covers it', async () => {
+    await open(412, 915);
+    const s = sol(), e = empties();
+    for (const i of e.slice(0, -1)) { await tap(i); await pad(s[i]); }
+    W.__jl.fast = false;                                   // the real timing: the board waves for a second, then the screen celebrates
+    const last = e[e.length - 1];
+    await tap(last); await pad(s[last]);
+    ok(G().done, 'solved'); eq(S().stats.easy.solved, 1, 'counted once');
+    if (W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // no wait before the celebration: nothing to test
+    ok($('cel').hidden, 'no celebration yet');
+    $('menuBtn').click(); await sleep(20);
+    W.__jl.seed(555); $('newGame').click(); await idle();
+    eq(G().seed, 555, 'a new puzzle'); ok(!G().done, 'in play');
+    await sleep(1300);
+    ok($('cel').hidden, 'the last puzzle\u2019s celebration does not cover the new one');
+    eq(S().stats.easy.solved, 1, 'still counted once');
+  });
+
   await t('a solve with hints counts as solved but sets no best time', async () => {
     await open(412, 915);
     const s = sol(), e = empties();
@@ -564,6 +582,7 @@ function checkLayout(label) {
       ok(sheet.top >= 0 && sheet.bottom <= W.innerHeight + 1 && sheet.left >= 0 && sheet.right <= W.innerWidth + 1, 'menu sheet fits the screen');
       ok(new Set(qa('.mtab').map(b => Math.round(rect(b).top))).size === 1 && qa('.mtab').every(b => inside(rect(b), sheet)), 'menu tabs fit on one row');
       for (const tb of qa('.mtab')) {
+        ok(rect(tb).height >= 40 && rect(tb).width >= 40, `menu tab ${tb.textContent} is big enough to tap (${rect(tb).width.toFixed(0)}x${rect(tb).height.toFixed(0)})`);
         tb.click(); await sleep(20);
         for (const b of qa('.mpanel:not([hidden]) .theme, .mpanel:not([hidden]) .opt, .mpanel:not([hidden]) table, .mpanel:not([hidden]) .side')) {
           if (b.closest('[hidden]')) continue;

@@ -179,7 +179,7 @@ dialog::backdrop{background:#000a}   /* its ends: see the end of this file */
 .ver{margin-top:14px;font-size:12px;opacity:.65}
 .now{margin:-4px 0 6px;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);color:var(--acc2);font-weight:600}
 .mtabs{position:sticky;top:-18px;z-index:2;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 -20px 8px;padding:8px 12px;background:var(--rail);border-bottom:1px solid color-mix(in srgb,var(--acc) 25%,transparent)}
-.mtab{height:36px;border-radius:10px;font:600 13px/1 Rubik;color:var(--dim);border:1px solid transparent}
+.mtab{height:40px;border-radius:10px;font:600 13px/1 Rubik;color:var(--dim);border:1px solid transparent}
 .mtab[aria-selected=true]{color:var(--acc2);background:var(--deep);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
 .mtab:hover{color:var(--ink)}
 .mpanel>h3:first-child,.mpanel>.now+h3{margin-top:8px}

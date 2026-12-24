@@ -337,7 +337,8 @@ function finish() {
   waveBoard();
   // then the whole screen celebrates, like the slot's big wins; the solved card with the next puzzle waits underneath
   const lv = L(g.level).name, best = st.best;
-  setTimeout(() => celebrate({ title: g.newBest ? 'New best!' : 'Solved!', line: `${lv} \u00b7 No.\u00a0${String(E.serial(g.level, g.seed)).replace(/-/g, '\u2011')}`, text: E.fmtTime(g.elapsed),
+  // a new puzzle started in the second before it shows (from the Menu) skips it: it belongs to the puzzle just solved
+  setTimeout(() => S.g === g && celebrate({ title: g.newBest ? 'New best!' : 'Solved!', line: `${lv} \u00b7 No.\u00a0${String(E.serial(g.level, g.seed)).replace(/-/g, '\u2011')}`, text: E.fmtTime(g.elapsed),
     rc: '#5fe0a8', grad: 'linear-gradient(#f2fff8,#a8f5cf 45%,#2fc489 80%,#0d6b47)', shadow: 'drop-shadow(0 4px 0 #053a26) drop-shadow(0 0 24px #5fe0a8aa)', art: JADE_ART,
     sub: [g.hints ? `${g.hints} hint${g.hints > 1 ? 's' : ''} used` : 'no hints', best != null ? `best ${lv} time ${E.fmtTime(best)}` : ''].filter(Boolean) }), fast || RM.matches ? 0 : 1000);
 }
