@@ -260,3 +260,4 @@ dialog::backdrop{background:linear-gradient(#000 0,#000000aa 72px,#000000aa calc
   #menu{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--rail) calc(100% - 56px),#07110d)}
   #menu .sheet{height:100%;max-height:none;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 }
+.link{display:inline-block;padding:10px 4px;color:var(--acc);font-weight:600;text-underline-offset:3px}

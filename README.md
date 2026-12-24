@@ -44,6 +44,8 @@ The puzzle number (for example `3-0123456789`) is the level and the seed: the sa
 ## Files
 
 - `index.html` (page), `css/app.css`, `js/engine.js` (generator, solver, grader, checks; no DOM), `js/app.js` (screen, Menu).
+- `privacy.html`: the privacy policy, linked from the Menu (More) and needed by Google Play
+- `app/`: the Android app, made from these same files (see `app/README.md`)
 - `sw.js`, `precache.json`, `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: offline cache and install.
 - `tools/icons.html` draws the icons (`?save` with `npm run serve` running writes them).
 

@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.evirtual.jadelattice9",
+  "appName": "Jade Lattice 9",
+  "webDir": "www",
+  "backgroundColor": "#07110d",
+  "plugins": { "SystemBars": { "insetsHandling": "disable", "style": "DARK" } }
+}

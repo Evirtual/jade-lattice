@@ -619,7 +619,8 @@ if (TEST) window.__jl = {
   seed(n) { nextSeed = n; },                       // the next new puzzle uses this seed
   elapsed, get paused() { return paused; },
 };
-try { if ('serviceWorker' in navigator && !TEST && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
+try { if ('serviceWorker' in navigator && !TEST && !window.Capacitor &&   // the Android app has every file inside already
+    (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
 })();
 
 showVersion(document.getElementById('ver'));
