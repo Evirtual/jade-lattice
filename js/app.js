@@ -4,6 +4,8 @@ const KEY = 'jadeLattice9';
 const TEST = new URLSearchParams(location.search).has('test');
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = id => document.getElementById(id);
+// writing the same text again still swaps the text node, and the next measure pays a layout for it
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 const L = lv => E.LEVELS[lv];
 const randSeed = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] || 1; };
 const THEMES = ['jade', 'ink', 'paper'];
@@ -75,7 +77,7 @@ const elapsed = () => (S.g ? S.g.elapsed + (runFrom != null ? performance.now() 
 let lastSave = 0;
 setInterval(() => {
   syncClock();
-  $('vTime').textContent = E.fmtTime(elapsed());
+  setText($('vTime'), E.fmtTime(elapsed()));   // 4 ticks a second, one new value: an unchanged text is not written, so no layout
   if (runFrom != null && performance.now() - lastSave > 5000) { lastSave = performance.now(); save(); }
 }, 250);
 document.addEventListener('visibilitychange', () => { syncClock(); save(); });
@@ -136,18 +138,26 @@ let popNext = -1;
 function setMsg(t, tone = '') {
   const m = $('msg'), s = m.firstElementChild;
   const changed = s.textContent !== t;
-  m.className = tone; s.textContent = t;
+  if (m.className !== tone) m.className = tone;
+  if (changed) s.textContent = t;
   fitMsg();
   if (changed && t && !fast && !RM.matches) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
 }
-function fitMsg() {
-  const m = $('msg'), s = m.firstElementChild;
+// measuring forces a layout, and render() runs on every tap: so the fit is redone only when the text or tone changed,
+// or when force says the box or the fonts did (the ResizeObserver, fonts.ready)
+function fitMsg(force) {
+  const m = $('msg'), s = m.firstElementChild, k = s.textContent + '|' + m.className;
+  if (!force && s._fit === k) return;
+  s._fit = k;
   s.style.fontSize = '';
   let px = parseFloat(getComputedStyle(s).fontSize);
   while (s.scrollWidth > m.clientWidth - 2 && px > 9) s.style.fontSize = (px -= 0.5) + 'px';
 }
-// a value shrinks to fit its box instead of being cut off
-function fitVal(b) {
+// a value shrinks to fit its box instead of being cut off; like fitMsg, measured again only when its text or class changed, or on force
+function fitVal(b, force) {
+  const k = b.textContent + '|' + b.className;
+  if (!force && b._fit === k) return;
+  b._fit = k;
   b.style.fontSize = '';
   let px = parseFloat(getComputedStyle(b).fontSize);
   while (b.scrollWidth > b.clientWidth + 0.5 && px > 9) b.style.fontSize = (px -= 0.5) + 'px';
@@ -168,11 +178,11 @@ function message() {
 function render() {
   const g = G(), off = !g || g.done || paused || busy;
   renderGrid();
-  $('vLevel').textContent = L(g ? g.level : S.level).name;
-  $('vTime').textContent = E.fmtTime(elapsed());
+  setText($('vLevel'), L(g ? g.level : S.level).name);
+  setText($('vTime'), E.fmtTime(elapsed()));
   const mi = $('vMist');
-  if (S.opts.check) { $('lMist').textContent = 'Mistakes'; mi.textContent = g ? String(g.mistakes) : '0'; mi.className = g && g.mistakes ? 'bad' : ''; }
-  else { $('lMist').textContent = 'Mistakes'; mi.textContent = 'Check off'; mi.className = 'off'; }
+  if (S.opts.check) { $('lMist').textContent = 'Mistakes'; setText(mi, g ? String(g.mistakes) : '0'); mi.className = g && g.mistakes ? 'bad' : ''; }
+  else { $('lMist').textContent = 'Mistakes'; setText(mi, 'Check off'); mi.className = 'off'; }
   for (const b of document.querySelectorAll('#bar b')) fitVal(b);
   const used = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   if (g) for (const v of g.vals) used[v]++;
@@ -334,9 +344,11 @@ function finish() {
 function waveBoard() {
   if (fast || RM.matches) return;
   const last = G().undo.length ? G().undo[G().undo.length - 1].c[0][0] : 40;
+  // all 81 off, one reflow to restart the animation, then all on: a reflow per cell cost a style pass each
+  for (const c of cells) c.classList.remove('wave');
+  void $('grid').offsetWidth;
   for (let i = 0; i < 81; i++) {
     const c = cells[i], dist = Math.abs(E.ROW(i) - E.ROW(last)) + Math.abs(E.COL(i) - E.COL(last));
-    c.classList.remove('wave'); void c.offsetWidth;
     c.style.animationDelay = dist * 45 + 'ms'; c.classList.add('wave');
   }
   setTimeout(() => cells.forEach(c => { c.classList.remove('wave'); c.style.animationDelay = ''; }), 1600);
@@ -515,13 +527,13 @@ addEventListener('keydown', e => {
   if (lk === 'p') { e.preventDefault(); return togglePause(); }
   if (k === 'Escape' && g && g.sel >= 0) { g.sel = -1; save(); render(); }
 });
-new ResizeObserver(() => { fitMsg(); for (const b of document.querySelectorAll('#bar b')) fitVal(b); }).observe($('app'));
+new ResizeObserver(() => { fitMsg(true); for (const b of document.querySelectorAll('#bar b')) fitVal(b, true); }).observe($('app'));
 
 if (S.g) {
   if (!S.g.done && S.g.counted && !note) note = `Puzzle restored: ${L(S.g.level).name}, ${E.fmtTime(S.g.elapsed)} on the clock`;
   render();
 } else { const why = note; note = ''; newGame(S.level, why); }
-document.fonts?.ready.then(() => { fitMsg(); for (const b of document.querySelectorAll('#bar b')) fitVal(b); });
+document.fonts?.ready.then(() => { fitMsg(true); for (const b of document.querySelectorAll('#bar b')) fitVal(b, true); });
 
 // ---------- celebration: a full-screen moment for something big, in the style of the slot's big wins ----------
 // celebrate({ title, line, amount, text, sub, art, rc, grad, shadow, coins, sound, quiet }) shows it; a tap closes it once the amount has landed.
@@ -546,9 +558,11 @@ function celebrate(o) {
   celFit(q('#celTitle')); amt.textContent = final; celFit(amt);
   celNoLone(q('#celLine')); q('#celSub').querySelectorAll('span').forEach(celNoLone);
   const calm = CEL_FAST() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cv = q('canvas'), ctx = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
-  const W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr;
+  const cv = q('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
   const N = !o.coins || CEL_FAST() ? 0 : calm ? 12 : o.coins;
+  // no coins: the canvas is left empty at no size. A full-screen bitmap made and cleared while the screen first paints cost up to 200 ms here
+  if (!N) cv.width = cv.height = 0;
+  const ctx = cv.getContext('2d'), W = N ? (cv.width = innerWidth * dpr) : 0, H = N ? (cv.height = innerHeight * dpr) : 0;
   const coins = Array.from({ length: N }, () => ({ x: Math.random() * W, y: calm ? Math.random() * H : -Math.random() * H * 1.2, vx: (Math.random() - .5) * 2 * dpr, vy: (2 + Math.random() * 4) * dpr, r: (8 + Math.random() * 8) * dpr, a: Math.random() * 6.28, va: .05 + Math.random() * .15 }));
   let alive = true;
   const draw = () => {
@@ -563,7 +577,7 @@ function celebrate(o) {
     }
     if (!calm) requestAnimationFrame(draw);
   };
-  if (N) draw(); else ctx.clearRect(0, 0, W, H);
+  if (N) draw();
   let counting = o.amount > 0 && !calm, pos = 0, rate = 1 / (o.ms || 1800), last = 0, lastChip = 0, shownAt = 0;
   const landed = () => { counting = false; amt.textContent = final; shownAt = performance.now(); cel.classList.remove('pulse'); void cel.offsetWidth; cel.classList.add('pulse'); };
   const step = now => {
