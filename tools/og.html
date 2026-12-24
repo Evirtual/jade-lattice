@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Jade Lattice 9 - link preview picture</title>
+<!-- 1200 x 630, shown when the link is shared. node tools/og.mjs writes og-image.jpg from it (needs Microsoft Edge) -->
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;width:1200px;height:630px;overflow:hidden;text-align:center;color:#eef7f1;position:relative;
+  background:radial-gradient(70% 70% at 50% 34%,#2a6b52,#0f2a20 60%,#07110d)}
+/* the board's lattice behind everything, fading out softly: no hard edge anywhere */
+#lat{position:absolute;left:50%;top:50%;width:1080px;height:1080px;margin:-540px 0 0 -540px;transform:rotate(-8deg);opacity:.5;
+  background:linear-gradient(90deg,#5fbf97 0 6px,transparent 6px) 0 0/360px 100%,linear-gradient(#5fbf97 0 6px,transparent 6px) 0 0/100% 360px,
+    linear-gradient(90deg,#2b5244 0 2px,transparent 2px) 0 0/120px 100%,linear-gradient(#2b5244 0 2px,transparent 2px) 0 0/100% 120px;
+  -webkit-mask:radial-gradient(closest-side,#000 15%,transparent 85%);mask:radial-gradient(closest-side,#000 15%,transparent 85%)}
+main{position:relative}
+h1{margin:0;padding-top:136px;font:400 104px/1 Bungee;letter-spacing:.03em;text-shadow:0 7px 0 #0a3a29,0 0 44px #3fd6a088}
+h1 b{font-weight:400;color:#07110d;background:linear-gradient(#9af0cd,#3fd6a0);padding:4px 22px 0;border-radius:22px;margin-left:16px;text-shadow:none;box-shadow:0 7px 0 #0a3a29}
+p{margin:30px 0 0;font:500 36px Rubik;color:#cfe9dd;text-shadow:0 2px 10px #07110d}
+#pad{display:flex;justify-content:center;gap:14px;margin-top:62px}
+#pad i{width:92px;height:108px;border-radius:20px;display:grid;place-items:center;font:600 52px/1 Rubik;font-style:normal;color:#eef7f1;
+  background:linear-gradient(#245a45,#14342a);border:2px solid #3fd6a066;box-shadow:0 6px 0 #0d3b2b,0 12px 20px #0007}
+#pad i:nth-child(even){margin-top:22px}
+#pad i.on{color:#07110d;background:linear-gradient(#9af0cd,#3fd6a0);border-color:transparent;box-shadow:0 6px 0 #1a7a57,0 0 34px #3fd6a0aa}
+</style></head>
+<body><div id="lat"></div><main>
+<h1>JADE LATTICE<b>9</b></h1>
+<p>Free Sudoku in four levels, every puzzle with one solution</p>
+<div id="pad"><i>1</i><i>2</i><i>3</i><i>4</i><i class="on">5</i><i>6</i><i>7</i><i>8</i><i>9</i></div>
+</main></body></html>

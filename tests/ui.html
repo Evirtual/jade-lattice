@@ -471,6 +471,15 @@ function checkLayout(label) {
     await open(412, 923);
   });
 
+  await t('sharing: a shared link shows the name, a line and a 1200x630 picture', async () => {
+    await open(412, 915);
+    const m = k => W.document.querySelector(`meta[property="${k}"],meta[name="${k}"]`)?.content;
+    for (const k of ['og:type', 'og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt', 'twitter:card', 'description']) ok(m(k), k + ' is missing');
+    eq(m('twitter:card'), 'summary_large_image', 'card type'); ok(/^https:\/\/.+\/og-image\.jpg$/.test(m('og:image')), 'picture address is a full https one: ' + m('og:image'));
+    const im = new Image(); im.src = new URL('../og-image.jpg', location.href); await im.decode();
+    eq(im.naturalWidth + 'x' + im.naturalHeight, '' + m('og:image:width') + 'x' + m('og:image:height'), 'picture size = the tags'); eq(im.naturalWidth + 'x' + im.naturalHeight, '1200x630', 'picture size');
+  });
+
   await t('Look: colours are kept and applied before the page paints', async () => {
     await open(412, 915);
     await menu('look');
