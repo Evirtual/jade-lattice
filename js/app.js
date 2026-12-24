@@ -457,18 +457,22 @@ $('hint').onclick = hint;
 $('pauseBtn').onclick = togglePause;
 $('resume').onclick = togglePause;
 $('doneLevels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) newGame(b.dataset.lv); });
-$('menuBtn').onclick = () => { menuLevel = G() && !G().done ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); syncClock(); };
-$('menuClose').onclick = () => $('menu').close();
-$('menu').addEventListener('close', () => { syncClock(); render(); });
-$('menu').addEventListener('click', e => { if (e.target === $('menu')) $('menu').close(); });
+$('menuBtn').onclick = () => { menuLevel = G() && !G().done ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar('#000000'); syncClock(); };   // the dark layer behind the Menu is black at the top
+// after the Menu: the status bar back to the top of the page, the clock on. Run at once by the Menu's own buttons, and by the close event for Escape
+// (which fires later, and not at all in a page the browser is not drawing); running twice is harmless
+function menuClosed() { if (cel.hidden) statusBar(THEME_BG[S.theme]); syncClock(); render(); }
+function shutMenu() { $('menu').close(); menuClosed(); }
+$('menuClose').onclick = shutMenu;
+$('menu').addEventListener('close', menuClosed);
+$('menu').addEventListener('click', e => { if (e.target === $('menu')) shutMenu(); });
 $('lvlOpts').addEventListener('click', e => { const b = e.target.closest('.lvlopt'); if (b) { menuLevel = b.dataset.lv; confirmNew(false); renderMenu(); } });
 $('newGame').onclick = () => {
   const g = G();
   if (g && !g.done && g.counted) { confirmNew(true); $('newYes').focus(); return; }
-  $('menu').close(); newGame(menuLevel);
+  shutMenu(); newGame(menuLevel);
 };
 $('newNo').onclick = () => confirmNew(false);
-$('newYes').onclick = () => { confirmNew(false); $('menu').close(); newGame(menuLevel); };
+$('newYes').onclick = () => { confirmNew(false); shutMenu(); newGame(menuLevel); };
 const toggle = k => () => { S.opts[k] = !S.opts[k]; save(); renderMenu(); render(); };
 $('optCheck').onclick = toggle('check');
 $('optAuto').onclick = toggle('auto');

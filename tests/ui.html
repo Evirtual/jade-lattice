@@ -480,6 +480,24 @@ function checkLayout(label) {
     eq(im.naturalWidth + 'x' + im.naturalHeight, '' + m('og:image:width') + 'x' + m('og:image:height'), 'picture size = the tags'); eq(im.naturalWidth + 'x' + im.naturalHeight, '1200x630', 'picture size');
   });
 
+  await t('the Menu\u2019s dark layer and the celebration end in the navigation bar\u2019s colour at the bottom and in black at the top, where the status bar turns black', async () => {
+    await open(412, 915);
+    const nav = (await (await fetch(new URL('../manifest.webmanifest', location.href))).json()).theme_color, bar = () => W.document.querySelector('meta[name=theme-color]').content;
+    const rgb = h => 'rgb(' + h.match(/[0-9a-f]{2}/gi).map(x => parseInt(x, 16)).join(', ') + ')', colours = s => s.match(/rgba?\([^)]*\)/g) || [];
+    // a layer's ends: its first and last colour stops; the last must be the bar's colour, opaque
+    const ends = (el, pseudo) => colours(W.getComputedStyle(el, pseudo).backgroundImage);
+    await menu();
+    const bd = ends($('menu'), '::backdrop');
+    eq(bd[0], 'rgb(0, 0, 0)', 'behind the Menu, the top'); eq(bd.at(-1), rgb(nav), 'behind the Menu, the bottom'); eq(bar(), '#000000', 'status bar while the Menu is open');
+    await closeMenu(); eq(bar(), W.getComputedStyle(W.document.documentElement).getPropertyValue('--glow').trim(), 'status bar after the Menu closes');
+    W.__jl.celebrate({ title: 'Solved!', text: '0:42', rc: '#5fe0a8' }); await sleep(30);
+    const top = ends($('cel'), '::before'), bot = ends($('cel'), '::after'), cr = rect($('cel'));
+    eq(top[0], 'rgb(0, 0, 0)', 'celebration, the top'); eq(bot.at(-1), rgb(nav), 'celebration, the bottom'); eq(bar(), '#000000', 'status bar during the celebration');
+    ok(cr.top === 0 && cr.bottom === W.innerHeight, 'the celebration covers the whole screen');
+    eq(W.getComputedStyle($('cel'), '::after').bottom, '0px', 'the fade sits on the bottom edge');
+    $('cel').click(); ok($('cel').hidden, 'closed');
+  });
+
   await t('Look: colours are kept and applied before the page paints', async () => {
     await open(412, 915);
     await menu('look');

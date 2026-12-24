@@ -130,7 +130,7 @@ button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 
 /* menu sheet */
 dialog{max-width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:2px solid var(--acc);border-radius:16px;background:var(--rail);color:var(--ink)}
-dialog::backdrop{background:#000a}
+dialog::backdrop{background:#000a}   /* its ends: see the end of this file */
 .sheet{padding:18px 20px 20px;overflow:auto;max-height:calc(100dvh - 28px)}
 .sheet h2{margin:0 0 10px;font:400 22px Bungee,sans-serif;color:var(--acc)}
 .sheet h3{margin:16px 0 6px;font:700 13px Rubik;letter-spacing:.14em;text-transform:uppercase;color:var(--tint)}
@@ -245,3 +245,10 @@ dialog::backdrop{background:#000a}
 @keyframes celUp{from{transform:translateY(14px);opacity:0}}
 @keyframes celPulse{40%{transform:scale(1.15)}}
 @media (prefers-reduced-motion:reduce){#cel.in,#cel.in *,#cel.pulse #celAmt{animation:none!important}}
+
+/* ===== layers over the whole screen: Android paints its navigation bar in the manifest theme_color (#07110d, fixed at install), so each layer
+   ends in exactly that colour at the bottom, and in black at the top, where the status bar is set to black while it is open. No hard line at either bar ===== */
+dialog::backdrop{background:linear-gradient(#000 0,#000000aa 72px,#000000aa calc(100% - 96px),#07110d)}
+#cel::before,#cel::after{content:"";position:absolute;left:0;right:0;z-index:1;pointer-events:none}
+#cel::before{top:0;height:72px;background:linear-gradient(#000,#0000)}
+#cel::after{bottom:0;height:120px;background:linear-gradient(#07110d00,#07110d)}
