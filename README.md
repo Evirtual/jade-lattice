@@ -1,4 +1,4 @@
-# Jade Lattice 9
+# Jade Lattice
 
 Free-play Sudoku in one page. Every puzzle has exactly one solution, and four levels are graded by the solving
 techniques each puzzle needs, not only by how many digits are given. Works offline and installs as an app (PWA).

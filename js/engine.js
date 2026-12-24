@@ -1,4 +1,4 @@
-// Jade Lattice 9: Sudoku engine. Pure functions over plain arrays. No DOM, no clock, no Math.random.
+// Jade Lattice: Sudoku engine. Pure functions over plain arrays. No DOM, no clock, no Math.random.
 // A grid is an array of 81 numbers, row by row: 1-9 for a digit, 0 for an empty cell.
 //
 // How a puzzle is made: a seeded generator fills a whole grid at random, then takes digits away in

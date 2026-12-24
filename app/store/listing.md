@@ -1,13 +1,13 @@
 # Google Play listing (draft)
 
 **App name** (30 characters at most)
-Jade Lattice 9
+Jade Lattice
 
 **Short description** (80 at most)
 Sudoku with one solution per puzzle, in four levels graded by solving technique.
 
 **Full description** (4,000 at most)
-Every puzzle in Jade Lattice 9 has exactly one solution, and every level is graded by what it takes to solve it, not only by how many digits are given.
+Every puzzle in Jade Lattice has exactly one solution, and every level is graded by what it takes to solve it, not only by how many digits are given.
 
 FOUR LEVELS
 - Easy: singles only.
