@@ -11,12 +11,12 @@ await p.setContent(`<style>@font-face{font-family:Bungee;src:url(data:font/woff2
 await p.evaluate(() => document.fonts.load('40px Bungee'));
 // layer: back (the jade glow), front (the lattice), mono (the lattice in one colour), all (both, in a rounded square), splash (the lattice alone)
 // k: how big the lattice is in the square. Android masks the outer third of the layers away, so they use a smaller one.
-const draw = (size, layer, k) => p.evaluate(([s, layer, k]) => {
+const draw = (size, layer, k, square) => p.evaluate(([s, layer, k, square]) => {   // square: no rounded corners (Google Play rounds them itself)
   const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d');
   if (layer === 'back' || layer === 'all') {
     const bg = g.createRadialGradient(s * .5, s * .28, 0, s * .5, s * .5, s * .78);
     bg.addColorStop(0, '#2a6b52'); bg.addColorStop(.55, '#0f2a20'); bg.addColorStop(1, '#07110d');
-    g.fillStyle = bg; if (layer === 'all') { g.beginPath(); g.roundRect(0, 0, s, s, s * .2); g.fill(); } else g.fillRect(0, 0, s, s);
+    g.fillStyle = bg; if (layer === 'all' && !square) { g.beginPath(); g.roundRect(0, 0, s, s, s * .2); g.fill(); } else g.fillRect(0, 0, s, s);
   }
   if (layer === 'back') return c.toDataURL('image/png');
   const mono = layer === 'mono';
@@ -41,12 +41,12 @@ const draw = (size, layer, k) => p.evaluate(([s, layer, k]) => {
   }
   g.restore();
   return c.toDataURL('image/png');
-}, [size, layer, k]);
+}, [size, layer, k, square]);
 const put = (f, url) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64')); };
 for (const [d, m] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
   for (const l of ['back', 'front', 'mono']) put(path.join(res, 'mipmap-' + d, `ic_launcher_${l}.png`), await draw(108 * m, l, .58));
   put(path.join(res, 'mipmap-' + d, 'ic_launcher.png'), await draw(48 * m, 'all', 1));
 }
 put(path.join(res, 'drawable-xxhdpi/splash_icon.png'), await draw(864, 'splash', .6));
-put(path.join(here, 'store/icon-512.png'), await draw(512, 'all', 1));
+put(path.join(here, 'store/icon-512.png'), await draw(512, 'all', .9, true));
 await b.close();
