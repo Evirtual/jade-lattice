@@ -6,6 +6,7 @@
 <p>Draws the app icons. With <code>?save</code> and <code>npm run serve</code> running, it writes them into the project.</p>
 <div id="out"></div>
 <script>
+const DIGITS = { 0: '5', 2: '3', 6: '8', 8: '1' };   // a puzzle under way: a few boxes have their digit, the rest are empty
 function draw(size, maskable) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d'), s = size;
@@ -28,12 +29,13 @@ function draw(size, maskable) {
     const fg = g.createLinearGradient(bx, by, bx + bw, by + bw);
     if (center) { fg.addColorStop(0, '#9af0cd'); fg.addColorStop(1, '#3fd6a0'); } else { fg.addColorStop(0, '#16392c'); fg.addColorStop(1, '#0c2219'); }
     g.fillStyle = fg; g.beginPath(); g.roundRect(bx, by, bw, bw, s * .035); g.fill();
-    if (!center) {
+    if (!center && !DIGITS[b]) {
       g.strokeStyle = '#2b5244'; g.lineWidth = s * .006;
       for (const t of [1, 2]) { g.beginPath(); g.moveTo(bx + bw * t / 3, by + s * .01); g.lineTo(bx + bw * t / 3, by + bw - s * .01); g.stroke(); g.beginPath(); g.moveTo(bx + s * .01, by + bw * t / 3); g.lineTo(bx + bw - s * .01, by + bw * t / 3); g.stroke(); }
     }
+    if (DIGITS[b]) { g.fillStyle = '#7fdcb5'; g.font = `${bw * .66}px Bungee`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(DIGITS[b], bx + bw / 2, by + bw * .54); }
   }
-  // the middle box is lit, as the cell you are on; no digit, the name carries no number
+  // the middle box is lit and empty, as the cell you are about to fill
   g.restore();
   return c;
 }

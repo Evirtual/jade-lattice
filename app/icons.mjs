@@ -20,6 +20,7 @@ const draw = (size, layer, k, square) => p.evaluate(([s, layer, k, square]) => {
   }
   if (layer === 'back') return c.toDataURL('image/png');
   const mono = layer === 'mono';
+  const DIGITS = { 0: '5', 2: '3', 6: '8', 8: '1' };   // a puzzle under way: a few boxes have their digit, the rest are empty
   g.save(); g.translate(s / 2, s / 2); g.scale(k, k);
   const w = s * .76, x0 = -w / 2, gap = s * .022, bw = (w - gap * 2) / 3;
   if (!mono) { g.shadowColor = '#000a'; g.shadowBlur = s * .05 * k; g.shadowOffsetY = s * .02 * k; }
@@ -27,17 +28,19 @@ const draw = (size, layer, k, square) => p.evaluate(([s, layer, k, square]) => {
   g.shadowColor = 'transparent';
   for (let i = 0; i < 9; i++) {
     const bx = x0 + (i % 3) * (bw + gap), by = x0 + Math.floor(i / 3) * (bw + gap), center = i === 4;
-    if (mono) {   // the boxes are holes, the middle one stays white with the 9 cut out
+    if (mono) {   // the boxes are holes with their digits in white; the middle one stays white
       if (!center) { g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.roundRect(bx + gap * .6, by + gap * .6, bw - gap * 1.2, bw - gap * 1.2, s * .03); g.fill(); g.globalCompositeOperation = 'source-over'; }
+    if (DIGITS[i]) { g.fillStyle = '#fff'; g.font = `${bw * .66}px Bungee`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(DIGITS[i], bx + bw / 2, by + bw * .54); }
       continue;
     }
     const fg = g.createLinearGradient(bx, by, bx + bw, by + bw);
     if (center) { fg.addColorStop(0, '#9af0cd'); fg.addColorStop(1, '#3fd6a0'); } else { fg.addColorStop(0, '#16392c'); fg.addColorStop(1, '#0c2219'); }
     g.fillStyle = fg; g.beginPath(); g.roundRect(bx, by, bw, bw, s * .035); g.fill();
-    if (!center) {
+    if (!center && !DIGITS[i]) {
       g.strokeStyle = '#2b5244'; g.lineWidth = s * .006;
       for (const t of [1, 2]) { g.beginPath(); g.moveTo(bx + bw * t / 3, by + s * .01); g.lineTo(bx + bw * t / 3, by + bw - s * .01); g.stroke(); g.beginPath(); g.moveTo(bx + s * .01, by + bw * t / 3); g.lineTo(bx + bw - s * .01, by + bw * t / 3); g.stroke(); }
     }
+    if (DIGITS[i]) { g.fillStyle = '#7fdcb5'; g.font = `${bw * .66}px Bungee`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(DIGITS[i], bx + bw / 2, by + bw * .54); }
   }
   g.restore();
   return c.toDataURL('image/png');
