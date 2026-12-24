@@ -1,0 +1,59 @@
+/* ---------- screens that are short, narrow, on their side, or very big. Loaded last; app.css draws a normal phone ---------- */
+
+/* narrow: the outside of a folding phone. Nine digits in a row would be under 28px each, so they go three by three like a phone's keypad */
+@media (max-width:300px){
+  #app{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));--gap:6px}
+  #tools{gap:5px}.tool{font-size:11px;gap:2px}.tool em{padding:1px 4px}
+  #pad{grid-template-columns:repeat(3,1fr);gap:5px}.dig{height:40px;flex-direction:row;gap:6px}.dig small{margin-top:0}
+  .sheet{padding-left:14px;padding-right:14px}.mtabs{margin-left:-14px;margin-right:-14px;padding-left:8px;padding-right:8px;gap:2px}.mtab{font-size:12px}
+  .themes.four{grid-template-columns:repeat(2,1fr)}
+  .sheet table{font-size:12px}.sheet th{font-size:10px;letter-spacing:.02em;padding:4px 3px}.sheet td{padding:5px 3px}
+}
+
+/* short: a small phone with the browser's own bars around the game */
+@media (max-height:620px){
+  #app{--gap:6px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  #bar div{padding:7px 6px 8px}#bar small{margin-bottom:5px}
+  #msg{height:26px;font-size:12.5px}#msg span{padding:4px 12px}
+  .tool{height:44px}.dig{height:44px}
+  @supports (text-box:trim-both cap alphabetic){#bar div{padding:9px 6px}#bar small{margin-bottom:9px}}
+  /* the celebration: sized by the height as well, so it never runs off a short screen */
+  #cel .box{padding:min(28px,3vh) 18px}
+  #cel .art{width:min(130px,17vh);height:min(130px,17vh);margin-bottom:min(6px,1vh)}
+  #celTitle{font-size:min(11vw,13vh,88px)}#celAmt{font-size:min(11vw,13vh,84px);margin-top:min(14px,2vh)}
+  #cel[data-quiet="1"] #celAmt{font-size:min(8vw,10vh,56px)}
+  #celLine{margin-top:min(10px,1.6vh);font-size:min(3.6vw,4.4vh,20px)}#celSub{margin-top:min(10px,1.6vh);font-size:min(14px,3.8vh)}
+  #cel .hint{margin-top:min(22px,3vh)}
+}
+
+/* on its side (a phone turned, a short wide window): the board takes the right, everything else stacks in a column on the left.
+   The board is as tall as the screen allows, the column gets at least 250px; the two together sit in the middle */
+@media (orientation:landscape) and (max-height:620px) and (min-aspect-ratio:4/3){
+  #app{--padv:calc(max(6px,env(safe-area-inset-top)) + max(8px,env(safe-area-inset-bottom)));--padh:calc(max(10px,env(safe-area-inset-left)) + max(10px,env(safe-area-inset-right)));
+    --bd:min(calc(100dvh - var(--padv)),calc(100vw - var(--padh) - 16px - 250px));--col:min(340px,calc(100vw - var(--padh) - 16px - var(--bd)));
+    max-width:none;display:grid;grid-template-columns:var(--col) var(--bd);grid-template-rows:1fr repeat(5,max-content) 1fr;column-gap:16px;row-gap:0;justify-content:center}
+  #app>*{grid-column:1;max-width:none}
+  .top{grid-row:2}#bar{grid-row:3}#msg{grid-row:4}#tools{grid-row:5}#pad{grid-row:6}
+  #bar,#msg,#tools,#pad{margin-top:var(--gap)}   /* gaps only between the parts: the free rows above and below take no gap */
+  #stage{grid-column:2;grid-row:1/-1;width:var(--bd);height:var(--bd);align-self:center}
+  #tools{gap:6px}.tool{font-size:11px;gap:2px}.tool em{padding:1px 4px}
+  #pad{grid-template-columns:repeat(3,1fr);gap:5px}.dig{height:40px;flex-direction:row;gap:6px}.dig small{margin-top:0}
+  /* the Menu: lower, two settings side by side */
+  .sheet{padding-top:12px}.mtabs{top:-12px}
+}
+@media (orientation:landscape) and (max-height:400px) and (min-aspect-ratio:4/3){
+  #bar div{padding:6px 4px 7px}#bar small{font-size:9.5px;margin-bottom:4px}#bar b{font-size:14px}
+  @supports (text-box:trim-both cap alphabetic){#bar div{padding:8px 4px}#bar small{margin-bottom:8px}}
+  #msg{height:24px}.tool{height:42px}
+}
+
+/* big monitors and tablets: the same screen, larger */
+@media (min-width:900px) and (min-height:1150px){
+  #app{max-width:840px;--gap:14px;padding-top:22px;padding-bottom:24px}
+  .top{height:48px;grid-template-columns:52px 1fr 52px}.icon{width:52px;height:48px}.icon svg{width:26px;height:26px}
+  #bar,#tools,#pad{max-width:700px}
+  #bar small{font-size:12px}#bar b{font-size:22px}
+  #msg{height:40px;font-size:16px}
+  .tool{height:60px;font-size:14px}.tool svg{width:25px;height:25px}
+  #pad{gap:8px}.dig{height:68px}.dig b{font-size:30px}.dig small{font-size:11px}
+}

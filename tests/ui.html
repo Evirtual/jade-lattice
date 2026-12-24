@@ -11,8 +11,8 @@ table{border-collapse:collapse;width:100%;max-width:980px}td{padding:4px 8px;bor
 </style></head><body>
 <h1>Jade Lattice 9 &mdash; UI tests</h1>
 <p>Plays the real app in a frame through its <code>?test</code> hook, with puzzles from chosen seeds: a new game, entering digits, notes,
-undo, mistake check, hints, solving a puzzle end to end, reload, each level, keys, pause, stats reset, Look, and layout at 355&times;640,
-412&times;915 and 1280&times;800. Your saved game is put back when the run ends. Serve the folder (<code>npm run serve</code>) and open <code>/tests/ui.html</code>.</p>
+undo, mistake check, hints, solving a puzzle end to end, reload, each level, keys, pause, stats reset, Look, and layout at 28 screen sizes,
+from a 280&times;653 folded phone and phones on their side to a 3440&times;1440 monitor (<code>?only=layout</code> runs just those). Your saved game is put back when the run ends. Serve the folder (<code>npm run serve</code>) and open <code>/tests/ui.html</code>.</p>
 <div id="sum">Running&hellip;</div>
 <table id="out"></table>
 <iframe id="stage" title="app under test"></iframe>
@@ -27,7 +27,8 @@ let W, errors = [];
 const $ = id => W.document.getElementById(id);
 const q = s => W.document.querySelector(s), qa = s => [...W.document.querySelectorAll(s)];
 const txt = id => $(id).textContent.trim();
-const ok = (c, m) => { if (!c) throw new Error(m); };
+let FAULTS = null;   // the layout tests collect every fault of a size and report them together
+const ok = (c, m) => { if (!c) { if (FAULTS) FAULTS.add(m); else throw new Error(m); } };
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); };
 const fresh = (over = {}) => JSON.stringify({ v: 1, level: 'easy', theme: 'jade', notes: false, opts: { check: false, auto: true, same: true, peers: true }, stats: {}, g: null, ...over });
 const SEED = 12345;
@@ -66,7 +67,9 @@ const closeMenu = async () => { $('menuClose').click(); await idle(); };
 const wrongFor = i => { const s = sol()[i]; return s === 9 ? 1 : s + 1; };
 
 const results = [];
+const ONLY = new URLSearchParams(location.search).get("only");   // ?only=layout runs just the tests whose name has that word
 async function t(name, fn) {
+  if (ONLY && !name.includes(ONLY)) return;
   const row = out.insertRow();
   try { await fn(); if (errors.length) throw new Error('page error: ' + errors.join(' | ')); row.innerHTML = `<td class="pass">pass</td><td>${name}</td><td></td>`; results.push(true); }
   catch (e) { row.innerHTML = `<td class="fail">FAIL</td><td>${name}</td><td>${String(e.message).replace(/</g, '&lt;')}</td>`; results.push(false); console.error(name, e); }
@@ -85,14 +88,22 @@ function checkLayout(label) {
   for (const [s, r] of parts) ok(inside(r, view), `${label}: ${s} leaves the screen`);
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++)
     ok(!overlap(parts[i][1], parts[j][1]), `${label}: ${parts[i][0]} overlaps ${parts[j][0]}`);
+  // on its side the board is on the right and the rest in a column on the left: the column has its own centre line
+  const side = W.getComputedStyle($('app')).display === 'grid';
   const axis = mid(rect(q('.top'))), b = rect($('board')), st = rect($('stage'));
   // the grid: square, centred, as big as its space allows
   ok(Math.abs(b.width - b.height) < 1, `${label}: grid is ${b.width.toFixed(1)}x${b.height.toFixed(1)}, not square`);
   ok(inside(b, st, 1), `${label}: grid leaves its space`);
   ok(Math.abs(b.width - Math.min(st.width, st.height)) < 1.5, `${label}: grid ${b.width.toFixed(0)}px in a ${st.width.toFixed(0)}x${st.height.toFixed(0)} space`);
-  ok(b.width >= Math.min(300, vw - 40), `${label}: grid only ${b.width.toFixed(0)}px`);
+  if (!side) ok(b.width >= Math.min(300, vw - 40), `${label}: grid only ${b.width.toFixed(0)}px`);
+  else {
+    ok(b.width / 9 >= 30, `${label}: on its side, cells only ${(b.width / 9).toFixed(1)}px`);
+    ok(Math.abs(b.top - (vh - b.bottom)) <= 4, `${label}: on its side, the board is not in the middle top to bottom (${b.top.toFixed(0)} above, ${(vh - b.bottom).toFixed(0)} below)`);
+    ok(Math.abs(rect(q('.top')).left - (vw - b.right)) <= 2, `${label}: on its side, the two halves do not balance (${rect(q('.top')).left.toFixed(0)} left, ${(vw - b.right).toFixed(0)} right)`);
+    ok(rect(q('.top')).right <= b.left - 8, `${label}: on its side, the column runs into the board`);
+  }
   ok(Math.abs((b.top + b.bottom) / 2 - (st.top + st.bottom) / 2) <= 1.5, `${label}: grid not centred in its space`);
-  for (const s of ['#bar', '#board', '#tools', '#pad', '#msg span'])
+  for (const s of side ? ['#bar', '#tools', '#pad', '#msg span'] : ['#bar', '#board', '#tools', '#pad', '#msg span'])
     ok(Math.abs(mid(rect(q(s))) - axis) <= 1.5, `${label}: ${s} is ${(mid(rect(q(s))) - axis).toFixed(1)}px off the centre line`);
   { const tt = W.document.querySelector('.brand>span').getBoundingClientRect(), tp = W.document.querySelector('.top').getBoundingClientRect(), off = (tt.left + tt.right) / 2 - (tp.left + tp.right) / 2;
     ok(Math.abs(off) <= 1.5, `${label}: the title is ${off.toFixed(1)}px off the middle of the header`);
@@ -114,7 +125,9 @@ function checkLayout(label) {
   ok(m.scrollHeight <= $('msg').clientHeight + 1 && m.scrollWidth <= $('msg').clientWidth, `${label}: message "${m.textContent}" is cut off`);
   for (const e of qa('.tool, .dig, .icon')) { ok(rect(e).height >= 40, `${label}: ${e.id || e.textContent} is only ${rect(e).height.toFixed(0)}px tall`); ok(inside(rect(e), view), `${label}: ${e.id || e.textContent} off screen`); }
   const pd = qa('.dig').map(rect);
-  ok(new Set(pd.map(r => Math.round(r.top))).size === 1, `${label}: digits are not on one row`);
+  const three = W.getComputedStyle($('pad')).gridTemplateColumns.split(' ').length === 3;   // narrow screens and sideways: three by three
+  if (three) ok(new Set(pd.map(r => Math.round(r.top))).size === 3 && new Set(pd.map(r => Math.round(r.left))).size === 3, `${label}: digits are not three by three`);
+  else ok(new Set(pd.map(r => Math.round(r.top))).size === 1, `${label}: digits are not on one row`);
   ok(pd.every(r => r.width >= 28), `${label}: a digit button is only ${Math.min(...pd.map(r => r.width)).toFixed(0)}px wide`);
   for (const c of qa('.cover:not([hidden]) .card')) {
     ok(inside(rect(c), b, 1), `${label}: the card leaves the grid`);
@@ -471,8 +484,15 @@ function checkLayout(label) {
       eq(mf.theme_color, v('--nav'), 'navigation bar colour (fixed at install) = the colour the page fades into at the bottom'); { const im = new Image(); im.src = new URL('../icon-512.png', location.href); await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const s = [0, 0, 0]; let n = 0; for (let k = 150; k <= 362; k += 4) for (const [a, b] of [[6, k], [505, k], [k, 6], [k, 505]]) { const d = x.getImageData(a, b, 1, 1).data; if (d[3] < 250) continue; s[0] += d[0]; s[1] += d[1]; s[2] += d[2]; n++; } const want = s.map(v => Math.round(v / n)), got = mf.background_color.match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16)); ok(n > 100 && got.every((v, i) => Math.abs(v - want[i]) <= 3), `splash colour ${mf.background_color} = the edge of the icon's tile, rgb(${want}), so the icon sits on its own colour`); } eq(bg, v('--nav'), 'the default look already ends in that colour, so no band shows'); }
   });
 
-  for (const [w, h] of [[355, 640], [412, 915], [1280, 800]]) {
+  // phones upright, phones on their side, tablets and open folding phones, laptops and monitors
+  const SIZES = [[280, 653], [320, 568], [344, 882], [355, 640], [360, 560], [360, 800], [393, 852], [412, 883], [412, 915], [430, 932], [480, 1040],
+    [568, 320], [640, 360], [844, 390], [932, 430],
+    [600, 960], [717, 512], [768, 1024], [841, 701], [1024, 768], [1024, 1366], [1366, 1024],
+    [1024, 600], [1280, 800], [1366, 657], [1920, 1080], [2560, 1440], [3440, 1440]];
+  for (const [w, h] of SIZES) {
     await t(`layout ${w}\u00d7${h}: new, with notes, mistakes and hints, paused, solved, and the Menu`, async () => {
+      FAULTS = new Set();
+      try {
       await open(w, h, fresh({ opts: { check: true, auto: true, same: true, peers: true } }), 31337);
       checkLayout('new');
       const e = empties();
@@ -487,6 +507,10 @@ function checkLayout(label) {
       const s = sol();
       for (const i of empties()) if (G().vals[i] !== s[i]) { await tap(i); await pad(s[i]); }
       await idle(); ok(G().done, 'solved');
+      await sleep(30); ok(!$('cel').hidden, 'the celebration shows');
+      for (const e of qa('#cel .art, #celTitle, #celLine, #celAmt, #celSub span, #cel .hint')) ok(inside(rect(e), { left: 0, top: 0, right: W.innerWidth, bottom: W.innerHeight }), `celebration: "${e.textContent || 'the picture'}" leaves the screen`);
+      ok(rect($('celTitle')).width >= .8 * (rect(q('#cel .box')).width - 36), `celebration: the title has only ${rect($('celTitle')).width.toFixed(0)}px of a ${rect(q('#cel .box')).width.toFixed(0)}px box`);
+      for (const e of qa('#celTitle, #celAmt')) ok(e.scrollWidth <= e.clientWidth + .5, `celebration: "${e.textContent}" is cut off`);
       checkLayout('solved');
       for (const th of ['ink', 'paper']) { W.__jl.S.theme = th; W.document.documentElement.dataset.theme = th; checkLayout(th); }
       await menu();
@@ -503,6 +527,8 @@ function checkLayout(label) {
         }
       }
       await closeMenu();
+      } finally { var f = [...FAULTS]; FAULTS = null; }
+      if (f.length) throw new Error(f.slice(0, 16).join("; ") + (f.length > 16 ? `; and ${f.length - 16} more` : ""));
     });
   }
 
