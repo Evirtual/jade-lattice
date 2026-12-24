@@ -1,4 +1,4 @@
-package io.github.evirtual.jadelattice9;
+package io.github.evirtual.jadelattice;
 
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;

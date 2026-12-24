@@ -31,7 +31,7 @@ HOW IT TREATS YOU
 Every puzzle has a number, and the same number is always the same puzzle.
 
 **Category:** Game, Puzzle. **Tags:** choose Sudoku and logic ones in Play Console.
-**Privacy policy:** https://evirtual.github.io/jade-lattice-9/privacy.html (must be live before sending the app in)
+**Privacy policy:** https://evirtual.github.io/jade-lattice/privacy.html (must be live before sending the app in)
 **Contact email:** needed, and shown publicly on Google Play. Choose one you are happy to show.
 
 # Answers for the forms in Play Console

@@ -20,6 +20,6 @@ Raise `versionCode` (every upload needs a higher whole number) and `versionName`
 ## Signing, once, by the owner
 
 Google Play takes only signed bundles. In Android Studio: Build, Generate Signed App Bundle, Create new. Keep the key file and its passwords in a password manager and a second place, never in git (`.gitignore` leaves `*.jks` and `*.keystore` out).
-The app's id, `io.github.evirtual.jadelattice9`, cannot change after the first upload.
+The app's id, `io.github.evirtual.jadelattice`, cannot change after the first upload.
 
 `store/listing.md` has the texts and the answers for the forms in Play Console.

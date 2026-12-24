@@ -1,5 +1,5 @@
 {
-  "name": "jade-lattice-9",
+  "name": "jade-lattice",
   "private": true,
   "description": "Jade Lattice: free-play Sudoku PWA. Seeded puzzles with one solution, four levels graded by technique.",
   "scripts": {
