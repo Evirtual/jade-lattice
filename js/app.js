@@ -438,8 +438,12 @@ function confirmStats(on) {
 }
 function applyTheme() {
   document.documentElement.dataset.theme = S.theme;
-  statusBar(THEME_BG[S.theme]);
+  statusBar($('menu').open ? menuTop() : THEME_BG[S.theme]);   // a look picked inside the Menu colours the Menu's top
 }
+// the Menu fills an upright phone, so the status bar takes the Menu's own colour; over a wider screen it sits on the dark layer, black at the top
+const MENU_FULL = matchMedia('(max-width:600px) and (orientation:portrait)');
+function menuTop() { return MENU_FULL.matches ? getComputedStyle(document.documentElement).getPropertyValue('--rail').trim() : '#000000'; }
+MENU_FULL.addEventListener('change', () => { if ($('menu').open) statusBar(menuTop()); });
 // the phone's status bar (clock, battery) takes the colour at the top of what is on screen
 function statusBar(c) { document.querySelector('meta[name=theme-color]').content = c; }
 
@@ -457,7 +461,7 @@ $('hint').onclick = hint;
 $('pauseBtn').onclick = togglePause;
 $('resume').onclick = togglePause;
 $('doneLevels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) newGame(b.dataset.lv); });
-$('menuBtn').onclick = () => { menuLevel = G() && !G().done ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar('#000000'); syncClock(); };   // the dark layer behind the Menu is black at the top
+$('menuBtn').onclick = () => { menuLevel = G() && !G().done ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); };
 // after the Menu: the status bar back to the top of the page, the clock on. Run at once by the Menu's own buttons, and by the close event for Escape
 // (which fires later, and not at all in a page the browser is not drawing); running twice is harmless
 function menuClosed() { if (cel.hidden) statusBar(THEME_BG[S.theme]); syncClock(); render(); }

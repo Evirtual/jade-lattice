@@ -252,3 +252,11 @@ dialog::backdrop{background:linear-gradient(#000 0,#000000aa 72px,#000000aa calc
 #cel::before,#cel::after{content:"";position:absolute;left:0;right:0;z-index:1;pointer-events:none}
 #cel::before{top:0;height:72px;background:linear-gradient(#000,#0000)}
 #cel::after{bottom:0;height:120px;background:linear-gradient(#07110d00,#07110d)}
+
+/* ===== the Menu on an upright phone (up to 600px wide): the whole screen, no strip of the game beside it, no corners, border or shadow.
+   The X and Escape / back close it. Its top is its own colour (the status bar takes it), its bottom fades into the navigation bar's #07110d.
+   Wider windows and phones on their side keep the popup ===== */
+@media (max-width:600px) and (orientation:portrait){
+  #menu{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--rail) calc(100% - 56px),#07110d)}
+  #menu .sheet{height:100%;max-height:none;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+}
