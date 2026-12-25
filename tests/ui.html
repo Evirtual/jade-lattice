@@ -550,12 +550,14 @@ function checkLayout(label) {
 
   // the phone's bars, as the Android app reports them: set on the root element (css/safe-zone.css reads them there first)
   // [width, height, bar on top, at the bottom, left, right, expected distance on top, at the bottom]; sideways also the board, which is as tall as the height between the bars
-  for (const [w, h, top, bottom, left, right, st, sb, least] of [
+  for (const [w, h, top, bottom, left, right, st, sb, least, free] of [
     [412, 919, 66, 36, 0, 0, 66, 36], [393, 851, 24, 24, 0, 0, 36, 36], [393, 851, 24, 48, 0, 0, 36, 60], [360, 640, 24, 24, 0, 0, 36, 36], [360, 640, 24, 48, 0, 0, 36, 60],
     [360, 560, 24, 48, 0, 0, 36, 60], [320, 568, 24, 48, 0, 0, 36, 60], [280, 653, 24, 24, 0, 0, 36, 36], [412, 919, 0, 0, 0, 0, 12, 12], [393, 851, 0, 0, 0, 0, 12, 12], [360, 640, 0, 0, 0, 0, 12, 12], [360, 560, 0, 0, 0, 0, 12, 12], [1024, 1366, 24, 24, 0, 0, 36, 36],
     [851, 393, 24, 24, 0, 0, 30, 30, 333], [851, 393, 0, 24, 48, 0, 6, 30, 357], [851, 393, 0, 0, 0, 48, 6, 6, 381], [568, 320, 24, 24, 0, 0, 30, 30, 260],
     // the camera strip on one side, on the other, and with the buttons opposite it
-    [919, 412, 24, 24, 66, 0, 30, 30, 352], [919, 412, 24, 24, 0, 66, 30, 30, 352], [919, 412, 24, 0, 66, 48, 30, 6, 376], [640, 360, 24, 24, 48, 0, null, null, 278], [568, 320, 24, 24, 0, 48, null, null, 206]])
+    [919, 412, 24, 24, 66, 0, 30, 30, 352], [919, 412, 24, 24, 0, 66, 30, 30, 352], [919, 412, 24, 0, 66, 48, 30, 6, 376], [640, 360, 24, 24, 48, 0, null, null, 278], 
+    // too narrow for the middle and a board you can tap: the side without the bar gives way; the last pair is the space then left and right
+    [568, 320, 24, 24, 48, 0, null, null, 244, [48, 10]], [568, 320, 24, 24, 0, 48, null, null, 244, [10, 48]], [600, 340, 24, 24, 48, 0, null, null, 270, [48, 16]], [600, 340, 24, 24, 0, 48, null, null, 270, [16, 48]]])
     await t(`safe zone ${w}\u00d7${h}, bars ${top} on top, ${bottom} at the bottom${left || right ? `, ${left} on the left, ${right} on the right` : ''}: the game, the Menu and the celebration keep clear, the board keeps its size`, async () => {
       FAULTS = new Set();
       try {
@@ -567,7 +569,7 @@ function checkLayout(label) {
         // (null: too narrow for a board as tall as the screen allows; it sits in the middle of the height instead)
         if (st === null) near(b.top - (top + 6), h - bottom - 6 - b.bottom, 'the board in the middle, top to bottom');
         else { near(side ? b.top : rect(q('.top')).top, st, 'distance on top'); near(h - (side ? b.bottom : pad.bottom), sb, 'distance at the bottom'); }
-        const [gl, gr] = [Math.min(...all.map(r => r.left)), w - Math.max(...all.map(r => r.right))]; ok(Math.abs(gl - gr) <= 1, `the game is not in the middle: ${gl.toFixed(1)} free on the left, ${gr.toFixed(1)} on the right`);
+        const [gl, gr] = [Math.min(...all.map(r => r.left)), w - Math.max(...all.map(r => r.right))]; if (free) { near(gl, free[0], 'space on the left'); near(gr, free[1], 'space on the right'); } else ok(Math.abs(gl - gr) <= 1, `the game is not in the middle: ${gl.toFixed(1)} free on the left, ${gr.toFixed(1)} on the right`);
         ok(all.every(r => r.top >= (st ?? top + 6) - .6 && r.bottom <= h - (sb ?? bottom + 6) + .6 && r.left >= Math.max(8, left) - .6 && r.right <= w - Math.max(8, right) + .6), 'a part leaves the safe zone');
         for (const [i, r] of all.entries()) ok(!all.slice(i + 1).some(x => overlap(r, x)), 'two parts overlap');
         // the keys' shadow edge, 3px below them; a 36px swipe bar is empty at its top, so there it may reach in
@@ -594,6 +596,23 @@ function checkLayout(label) {
       } finally { var f = [...FAULTS]; FAULTS = null; }
       if (f.length) throw new Error(f.join('; '));
     });
+
+  await t('sideways with a 48px bar at one side, from 560 to 700 wide: the board and the space beside it change smoothly, and from 632 the game is in the middle', async () => {
+    for (const h of [320, 340, 360]) for (const at of ['left', 'right']) {
+      await open(560, h);
+      for (const [k, v] of [['top', 24], ['bottom', 24], [at, 48]]) W.document.documentElement.style.setProperty('--safe-area-inset-' + k, v + 'px');
+      let last = null;
+      for (let w = 560; w <= 700; w += 4) {
+        frame.style.width = w + 'px'; await sleep(8);
+        const b = rect($('board')), c = rect(q('.top')), l = c.left, r = w - b.right, m = `${w}x${h}, bar on the ${at}: `;
+        ok(W.innerWidth === w && l >= (at === 'left' ? 48 : 10) - .6 && r >= (at === 'right' ? 48 : 10) - .6, m + `${l} and ${r} free at the sides`);
+        ok(b.width >= Math.min(270, h - 60, w - 48 - 10 - 266) - .6, m + `board only ${b.width}px`); ok(c.width >= 249.4, m + `column only ${c.width}px`);
+        if (w >= 632) ok(Math.abs(l - r) <= 1, m + `not in the middle, ${l} and ${r}`);
+        if (last) ok(b.width >= last.b - .1 && b.width - last.b <= 4.1 && Math.abs(l - last.l) <= 4.1 && Math.abs(r - last.r) <= 4.1, m + `a jump, board ${last.b} to ${b.width}, left ${last.l} to ${l}, right ${last.r} to ${r}`);
+        last = { b: b.width, l, r };
+      }
+    }
+  });
 
   await t('the Menu\u2019s title and X sit on the same line as the main screen\u2019s header, and scrolled text never shows behind the clock', async () => {
     const midY = e => { const r = rect(e); return (r.top + r.bottom) / 2; };

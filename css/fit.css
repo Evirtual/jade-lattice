@@ -29,7 +29,12 @@
 /* on its side (a phone turned, a short wide window): the board takes the right, everything else stacks in a column on the left.
    The board is as tall as the screen allows, the column gets at least 250px; the two together sit in the middle */
 @media (orientation:landscape) and (max-height:620px) and (min-aspect-ratio:4/3){
-  #app{--padv:calc(var(--safe-top) + var(--safe-bottom));--padh:calc(2*max(10px,var(--safe-side)));
+  #app{--padv:calc(var(--safe-top) + var(--safe-bottom));
+    /* both sides keep the same distance, so the game sits in the middle. Only where that would leave the board under 270px (30px cells; about 630px wide
+       and less with a 48px bar at one side) does the side without the bar give way, no further than the board needs and never under its own bar */
+    --most:max(10px,var(--safe-side));--give:calc(100vw - 16px - 250px - var(--most) - min(270px,100dvh - var(--padv)));
+    --l:clamp(max(10px,var(--bar-left)),var(--give),var(--most));--r:clamp(max(10px,var(--bar-right)),var(--give),var(--most));
+    padding-left:var(--l);padding-right:var(--r);--padh:calc(var(--l) + var(--r));
     --gap:clamp(3px,calc((100dvh - var(--padv) - 279px) / 4),6px);   /* 279px: the column's parts without the gaps */
     --bd:min(calc(100dvh - var(--padv)),calc(100vw - var(--padh) - 16px - 250px));--col:min(340px,calc(100vw - var(--padh) - 16px - var(--bd)));
     max-width:none;display:grid;grid-template-columns:var(--col) var(--bd);grid-template-rows:1fr repeat(5,max-content) 1fr;column-gap:16px;row-gap:0;justify-content:center}
