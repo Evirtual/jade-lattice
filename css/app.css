@@ -260,6 +260,11 @@ dialog::backdrop{background:linear-gradient(#000 0,#000000aa 72px,#000000aa calc
    Wider windows and phones on their side keep the popup ===== */
 @media (max-width:600px) and (orientation:portrait){
   #menu{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--rail) calc(100% - 56px),#07110d)}
-  #menu .sheet{height:100%;max-height:none;padding-top:calc(18px + var(--bar-top));padding-bottom:calc(48px + var(--bar-bottom))}   /* always more than the safe zone asks for */
+  #menu .sheet{height:100%;max-height:none;padding-top:0;padding-bottom:calc(48px + var(--bar-bottom))}
+  /* the title and the X: a 40px row right at the safe zone, the same place as the main screen's header, so nothing jumps when the Menu opens */
+  #menu .sheet h2{margin:0 0 6px;line-height:40px}#menu .close{margin-top:0}#menu .close:focus-visible{outline-offset:-3px}
+  /* scrolled, the tabs stop just under the phone's top bar, and this strip covers what would show through behind the clock */
+  #menu .sheet::before{content:"";display:block;position:sticky;top:0;z-index:2;height:var(--bar-top);margin:0 -4px calc(var(--safe-top) - var(--bar-top));background:var(--rail)}
+  #menu .mtabs{top:var(--bar-top)}
 }
 .link{display:inline-block;padding:10px 4px;color:var(--acc);font-weight:600;text-underline-offset:3px}
