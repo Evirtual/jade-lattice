@@ -28,7 +28,7 @@ button:disabled{cursor:default}
 button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 
 #app{position:fixed;inset:0;margin:0 auto;max-width:600px;display:flex;flex-direction:column;gap:var(--gap,8px);
-  padding:var(--safe-top) max(10px,var(--bar-right)) var(--safe-bottom) max(10px,var(--bar-left))}   /* css/safe-zone.css: the same distance from the phone's bars in every game */
+  padding:var(--safe-top) max(10px,var(--safe-side)) var(--safe-bottom)}   /* css/safe-zone.css: the same distance from the phone's bars in every game */
 
 /* header: one button each side, the name in the middle */
 .top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:40px;flex:none}
@@ -130,8 +130,8 @@ button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 
 /* menu sheet */
 /* a popup keeps to the safe zone too, and never closer than 12px to an edge; it sits in the middle of what is left */
-dialog{--pt:max(12px,var(--safe-top));--pb:max(12px,var(--safe-bottom));--pl:max(12px,var(--bar-left));--pr:max(12px,var(--bar-right));
-  inset:var(--pt) var(--pr) var(--pb) var(--pl);margin:auto;max-width:min(560px,calc(100vw - var(--pl) - var(--pr)));max-height:calc(100dvh - var(--pt) - var(--pb));padding:0;border:2px solid var(--acc);border-radius:16px;background:var(--rail);color:var(--ink)}
+dialog{--pt:max(12px,var(--safe-top));--pb:max(12px,var(--safe-bottom));--ps:max(12px,var(--safe-side));
+  inset:var(--pt) var(--ps) var(--pb);margin:auto;max-width:min(560px,calc(100vw - 2*var(--ps)));max-height:calc(100dvh - var(--pt) - var(--pb));padding:0;border:2px solid var(--acc);border-radius:16px;background:var(--rail);color:var(--ink)}
 dialog::backdrop{background:#000a}   /* its ends: see the end of this file */
 .sheet{padding:18px 20px 20px;overflow:auto;max-height:calc(100dvh - var(--pt) - var(--pb) - 4px)}
 .sheet h2{margin:0 0 10px;font:400 22px Bungee,sans-serif;color:var(--acc)}

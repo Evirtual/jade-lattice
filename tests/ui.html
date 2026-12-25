@@ -553,8 +553,10 @@ function checkLayout(label) {
   for (const [w, h, top, bottom, left, right, st, sb, least] of [
     [412, 919, 66, 36, 0, 0, 66, 36], [393, 851, 24, 24, 0, 0, 36, 36], [393, 851, 24, 48, 0, 0, 36, 60], [360, 640, 24, 24, 0, 0, 36, 36], [360, 640, 24, 48, 0, 0, 36, 60],
     [360, 560, 24, 48, 0, 0, 36, 60], [320, 568, 24, 48, 0, 0, 36, 60], [280, 653, 24, 24, 0, 0, 36, 36], [412, 919, 0, 0, 0, 0, 12, 12], [393, 851, 0, 0, 0, 0, 12, 12], [360, 640, 0, 0, 0, 0, 12, 12], [360, 560, 0, 0, 0, 0, 12, 12], [1024, 1366, 24, 24, 0, 0, 36, 36],
-    [851, 393, 24, 24, 0, 0, 30, 30, 333], [851, 393, 0, 24, 48, 0, 6, 30, 357], [851, 393, 0, 0, 0, 48, 6, 6, 381], [568, 320, 24, 24, 0, 0, 30, 30, 260]])
-    await t(`safe zone ${w}\u00d7${h}, bars ${top} on top, ${bottom} at the bottom${left || right ? `, ${left || right} at the side` : ''}: the game, the Menu and the celebration keep clear, the board keeps its size`, async () => {
+    [851, 393, 24, 24, 0, 0, 30, 30, 333], [851, 393, 0, 24, 48, 0, 6, 30, 357], [851, 393, 0, 0, 0, 48, 6, 6, 381], [568, 320, 24, 24, 0, 0, 30, 30, 260],
+    // the camera strip on one side, on the other, and with the buttons opposite it
+    [919, 412, 24, 24, 66, 0, 30, 30, 352], [919, 412, 24, 24, 0, 66, 30, 30, 352], [919, 412, 24, 0, 66, 48, 30, 6, 376], [640, 360, 24, 24, 48, 0, null, null, 278], [568, 320, 24, 24, 0, 48, null, null, 206]])
+    await t(`safe zone ${w}\u00d7${h}, bars ${top} on top, ${bottom} at the bottom${left || right ? `, ${left} on the left, ${right} on the right` : ''}: the game, the Menu and the celebration keep clear, the board keeps its size`, async () => {
       FAULTS = new Set();
       try {
         await open(w, h, fresh(), 31337);
@@ -562,8 +564,11 @@ function checkLayout(label) {
         W.dispatchEvent(new W.Event('resize')); await sleep(60);
         const side = w > h, near = (a, b, m) => ok(Math.abs(a - b) <= .6, `${m}: ${a.toFixed(1)}, expected ${b}`), pad = rect($('pad')), b = rect($('board')), all = qa('.icon,#bar,#board,#msg,.tool,.dig').map(rect);
         // upright the header and the keys sit exactly on the safe zone; sideways the board does, and the column is somewhere inside it
-        near(side ? b.top : rect(q('.top')).top, st, 'distance on top'); near(h - (side ? b.bottom : pad.bottom), sb, 'distance at the bottom');
-        ok(all.every(r => r.top >= st - .6 && r.bottom <= h - sb + .6 && r.left >= Math.max(8, left) - .6 && r.right <= w - Math.max(8, right) + .6), 'a part leaves the safe zone');
+        // (null: too narrow for a board as tall as the screen allows; it sits in the middle of the height instead)
+        if (st === null) near(b.top - (top + 6), h - bottom - 6 - b.bottom, 'the board in the middle, top to bottom');
+        else { near(side ? b.top : rect(q('.top')).top, st, 'distance on top'); near(h - (side ? b.bottom : pad.bottom), sb, 'distance at the bottom'); }
+        const [gl, gr] = [Math.min(...all.map(r => r.left)), w - Math.max(...all.map(r => r.right))]; ok(Math.abs(gl - gr) <= 1, `the game is not in the middle: ${gl.toFixed(1)} free on the left, ${gr.toFixed(1)} on the right`);
+        ok(all.every(r => r.top >= (st ?? top + 6) - .6 && r.bottom <= h - (sb ?? bottom + 6) + .6 && r.left >= Math.max(8, left) - .6 && r.right <= w - Math.max(8, right) + .6), 'a part leaves the safe zone');
         for (const [i, r] of all.entries()) ok(!all.slice(i + 1).some(x => overlap(r, x)), 'two parts overlap');
         // the keys' shadow edge, 3px below them; a 36px swipe bar is empty at its top, so there it may reach in
         if (bottom !== 36) ok(pad.bottom + 3 <= h - bottom, 'the keys\u2019 edge runs into the bottom bar');
@@ -580,7 +585,7 @@ function checkLayout(label) {
         await menu();
         const m = rect($('menu')), full = m.width === w && m.height === h, title = rect($('menuTitle')), x = rect($('menuClose'));
         if (full) { near(title.top, st, 'the Menu\u2019s title row from the top'); ok(parseFloat(W.getComputedStyle(q('#menu .sheet')).paddingBottom) === bottom + 48, 'room under the Menu\u2019s last line'); const sh = q('#menu .sheet'); q('#mt-rules').click(); await sleep(20); sh.scrollTop = 200; await sleep(20); near(rect(q('.mtabs')).top, top, 'the Menu\u2019s tabs, scrolled, stop at the top bar'); }
-        else ok(m.top >= Math.max(12, st) - .6 && m.bottom <= h - Math.max(12, sb) + .6 && m.left >= Math.max(12, left) - .6 && m.right <= w - Math.max(12, right) + .6, `the Menu popup leaves the safe zone (${[m.left, m.top, m.right, m.bottom].map(Math.round)})`);
+        else ok(Math.abs(m.left - (w - m.right)) <= 1 && m.top >= Math.max(12, st) - .6 && m.bottom <= h - Math.max(12, sb) + .6 && m.left >= Math.max(12, left) - .6 && m.right <= w - Math.max(12, right) + .6, `the Menu popup leaves the safe zone or the middle (${[m.left, m.top, m.right, m.bottom].map(Math.round)})`);
         ok(x.top >= top && x.right <= w - right, 'the Menu\u2019s X is under a bar');
         await closeMenu();
         W.__jl.celebrate({ title: 'New best!', line: 'Expert \u00b7 No. 4\u20110123456789', text: '1:12:34', rc: '#5fe0a8', art: '<svg viewBox="0 0 64 64"></svg>', sub: ['2 hints used', 'best Expert time 1:12:34'] }); await sleep(30);

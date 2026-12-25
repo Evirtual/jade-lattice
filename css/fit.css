@@ -2,7 +2,7 @@
 
 /* narrow: the outside of a folding phone. Nine digits in a row would be under 28px each, so they go three by three like a phone's keypad */
 @media (max-width:300px){
-  #app{padding-left:max(8px,var(--bar-left));padding-right:max(8px,var(--bar-right));--gap:6px}
+  #app{padding-left:max(8px,var(--safe-side));padding-right:max(8px,var(--safe-side));--gap:6px}
   #tools{gap:5px}.tool{font-size:11px;gap:2px}.tool em{padding:1px 4px}
   #pad{grid-template-columns:repeat(3,1fr);gap:5px}.dig{height:40px;flex-direction:row;gap:6px}.dig small{margin-top:0}
   .sheet{padding-left:14px;padding-right:14px}.mtabs{margin-left:-14px;margin-right:-14px;padding-left:8px;padding-right:8px;gap:2px}.mtab{font-size:12px}
@@ -29,7 +29,7 @@
 /* on its side (a phone turned, a short wide window): the board takes the right, everything else stacks in a column on the left.
    The board is as tall as the screen allows, the column gets at least 250px; the two together sit in the middle */
 @media (orientation:landscape) and (max-height:620px) and (min-aspect-ratio:4/3){
-  #app{--padv:calc(var(--safe-top) + var(--safe-bottom));--padh:calc(max(10px,var(--bar-left)) + max(10px,var(--bar-right)));
+  #app{--padv:calc(var(--safe-top) + var(--safe-bottom));--padh:calc(2*max(10px,var(--safe-side)));
     --gap:clamp(3px,calc((100dvh - var(--padv) - 279px) / 4),6px);   /* 279px: the column's parts without the gaps */
     --bd:min(calc(100dvh - var(--padv)),calc(100vw - var(--padh) - 16px - 250px));--col:min(340px,calc(100vw - var(--padh) - 16px - var(--bd)));
     max-width:none;display:grid;grid-template-columns:var(--col) var(--bd);grid-template-rows:1fr repeat(5,max-content) 1fr;column-gap:16px;row-gap:0;justify-content:center}
@@ -43,7 +43,7 @@
   .sheet{padding-top:12px}.mtabs{top:-12px}
 }
 @media (orientation:landscape) and (max-height:400px) and (min-aspect-ratio:4/3){
-  #bar div{padding:6px 4px 7px}#bar small{font-size:9.5px;margin-bottom:4px}#bar b{font-size:14px}
+  #bar div{padding:5px 4px 6px}#bar small{font-size:9.5px;margin-bottom:3px}#bar b{font-size:14px}
   @supports (text-box:trim-both cap alphabetic){#bar div{padding:8px 4px}#bar small{margin-bottom:8px}}
   #msg{height:24px}.tool{height:42px}
 }
