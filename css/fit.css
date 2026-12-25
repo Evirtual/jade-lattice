@@ -55,9 +55,11 @@
   /* 204px: the parts without the board and the gaps; the board is as wide as the screen */
   #app{--room:calc(100dvh - var(--safe-top) - var(--safe-bottom));
     --gap:clamp(clamp(3px,calc((var(--room) - 460px) / 19),4px),calc((var(--room) - 204px - 100vw + 20px) / 5),7px)}
-  @container game (max-height:596px){#msg{height:26px}#msg span{padding:4px 12px}#bar div{padding:7px 6px 8px}#bar small{margin-bottom:5px}
+  /* each step twice: browsers and Android web views before Chrome 133 can't trim text to its letters (@supports), so there the padding itself is smaller */
+  @container game (max-height:596px){#msg{height:26px}#msg span{padding:4px 12px}#bar div{padding:6px 6px 7px}#bar small{margin-bottom:4px}
     @supports (text-box:trim-both cap alphabetic){#bar div{padding:9px 6px}#bar small{margin-bottom:9px}}}
-  @container game (max-height:500px){@supports (text-box:trim-both cap alphabetic){#bar div{padding:6px}#bar small{margin-bottom:6px}}}
+  @container game (max-height:500px){#bar div{padding:4px 6px}#bar small{margin-bottom:3px}
+    @supports (text-box:trim-both cap alphabetic){#bar div{padding:6px}#bar small{margin-bottom:6px}}}
 }
 @media (max-width:300px){#app{--gap:6px}}
 /* the smallest phones on their side with bars above and below: five digits over four, each key as tall as before */
