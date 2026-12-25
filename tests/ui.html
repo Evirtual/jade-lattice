@@ -548,6 +548,41 @@ function checkLayout(label) {
       eq(mf.theme_color, v('--nav'), 'navigation bar colour (fixed at install) = the colour the page fades into at the bottom'); { const im = new Image(); im.src = new URL('../icon-512.png', location.href); await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const s = [0, 0, 0]; let n = 0; for (let k = 150; k <= 362; k += 4) for (const [a, b] of [[6, k], [505, k], [k, 6], [k, 505]]) { const d = x.getImageData(a, b, 1, 1).data; if (d[3] < 250) continue; s[0] += d[0]; s[1] += d[1]; s[2] += d[2]; n++; } const want = s.map(v => Math.round(v / n)), got = mf.background_color.match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16)); ok(n > 100 && got.every((v, i) => Math.abs(v - want[i]) <= 3), `splash colour ${mf.background_color} = the edge of the icon's tile, rgb(${want}), so the icon sits on its own colour`); } eq(bg, v('--nav'), 'the default look already ends in that colour, so no band shows'); }
   });
 
+  // the phone's bars, as the Android app reports them: set on the root element (css/safe-zone.css reads them there first)
+  // [width, height, bar on top, at the bottom, left, right, expected distance on top, at the bottom, smallest board allowed]; the board sizes are those from before the shared safe zone
+  for (const [w, h, top, bottom, left, right, st, sb, least] of [
+    [412, 919, 66, 36, 0, 0, 66, 36, 392], [393, 851, 24, 24, 0, 0, 36, 36, 373], [393, 851, 24, 48, 0, 0, 36, 60, 373], [360, 640, 24, 24, 0, 0, 36, 36, 339], [360, 640, 24, 48, 0, 0, 36, 60, 315],
+    [360, 560, 24, 48, 0, 0, 36, 60, 257], [280, 653, 24, 24, 0, 0, 36, 36, 264], [412, 919, 0, 0, 0, 0, 12, 12, 392], [393, 851, 0, 0, 0, 0, 12, 12, 373], [360, 640, 0, 0, 0, 0, 12, 12, 340], [1024, 1366, 24, 24, 0, 0, 36, 36, 820],
+    [851, 393, 24, 24, 0, 0, 30, 30, 333], [851, 393, 0, 24, 48, 0, 6, 30, 357], [851, 393, 0, 0, 0, 48, 6, 6, 381], [568, 320, 24, 24, 0, 0, 30, 30, 260]])
+    await t(`safe zone ${w}\u00d7${h}, bars ${top} on top, ${bottom} at the bottom${left || right ? `, ${left || right} at the side` : ''}: the game, the Menu and the celebration keep clear, the board keeps its size`, async () => {
+      FAULTS = new Set();
+      try {
+        await open(w, h, fresh(), 31337);
+        for (const [k, v] of Object.entries({ top, right, bottom, left })) W.document.documentElement.style.setProperty('--safe-area-inset-' + k, v + 'px');
+        W.dispatchEvent(new W.Event('resize')); await sleep(60);
+        const side = w > h, near = (a, b, m) => ok(Math.abs(a - b) <= .6, `${m}: ${a.toFixed(1)}, expected ${b}`), pad = rect($('pad')), b = rect($('board')), all = qa('.icon,#bar,#board,#msg,.tool,.dig').map(rect);
+        // upright the header and the keys sit exactly on the safe zone; sideways the board does, and the column is somewhere inside it
+        near(side ? b.top : rect(q('.top')).top, st, 'distance on top'); near(h - (side ? b.bottom : pad.bottom), sb, 'distance at the bottom');
+        ok(all.every(r => r.top >= st - .6 && r.bottom <= h - sb + .6 && r.left >= Math.max(8, left) - .6 && r.right <= w - Math.max(8, right) + .6), 'a part leaves the safe zone');
+        for (const [i, r] of all.entries()) ok(!all.slice(i + 1).some(x => overlap(r, x)), 'two parts overlap');
+        // the keys' shadow edge, 3px below them; a 36px swipe bar is empty at its top, so there it may reach in
+        if (bottom !== 36) ok(pad.bottom + 3 <= h - bottom, 'the keys\u2019 edge runs into the bottom bar');
+        ok(b.width >= least, `board ${b.width.toFixed(1)}px, was ${least}`);
+        ok(qa('.tool,.dig,.icon').every(e => rect(e).height >= 40 && rect(e).width >= 28), 'a key is too small to tap');
+        ok(qa('#bar b,#bar small,.tool span,.dig b,.dig small').every(e => e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(e.closest('#bar div,.tool,.dig')), 1)), 'a text is cut off');
+        await menu();
+        const m = rect($('menu')), full = m.width === w && m.height === h, title = rect($('menuTitle')), x = rect($('menuClose'));
+        if (full) { near(title.top, top + 18, 'the Menu\u2019s title from the top'); ok(parseFloat(W.getComputedStyle(q('#menu .sheet')).paddingBottom) === bottom + 48, 'room under the Menu\u2019s last line'); const sh = q('#menu .sheet'); q('#mt-rules').click(); await sleep(20); sh.scrollTop = 200; await sleep(20); ok(rect(q('.mtab')).top >= top - .6, `the Menu\u2019s tabs slide under the top bar (${rect(q('.mtab')).top})`); }
+        else ok(m.top >= Math.max(12, st) - .6 && m.bottom <= h - Math.max(12, sb) + .6 && m.left >= Math.max(12, left) - .6 && m.right <= w - Math.max(12, right) + .6, `the Menu popup leaves the safe zone (${[m.left, m.top, m.right, m.bottom].map(Math.round)})`);
+        ok(x.top >= top && x.right <= w - right, 'the Menu\u2019s X is under a bar');
+        await closeMenu();
+        W.__jl.celebrate({ title: 'New best!', line: 'Expert \u00b7 No. 4\u20110123456789', text: '1:12:34', rc: '#5fe0a8', art: '<svg viewBox="0 0 64 64"></svg>', sub: ['2 hints used', 'best Expert time 1:12:34'] }); await sleep(30);
+        const c = qa('#cel .art,#celTitle,#celLine,#celAmt,#celSub span,#cel .hint').map(rect); ok(c.every(r => r.top >= top && r.bottom <= h - bottom), `the celebration runs under a bar (${Math.min(...c.map(r => r.top)).toFixed(0)} to ${Math.max(...c.map(r => r.bottom)).toFixed(0)})`);
+        $('cel').click();
+      } finally { var f = [...FAULTS]; FAULTS = null; }
+      if (f.length) throw new Error(f.join('; '));
+    });
+
   // phones upright, phones on their side, tablets and open folding phones, laptops and monitors
   const SIZES = [[280, 653], [320, 568], [344, 882], [355, 640], [360, 560], [360, 800], [393, 852], [412, 883], [412, 915], [430, 932], [480, 1040],
     [568, 320], [640, 360], [844, 390], [932, 430],
