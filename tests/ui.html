@@ -64,6 +64,8 @@ const givens = () => E().decode(G().puzzle).map((v, i) => (v ? i : -1)).filter(i
 const sol = () => W.__jl.sol();
 const menu = async tab => { $('menuBtn').click(); await sleep(20); if (tab) { q('#mt-' + tab).click(); await sleep(10); } };
 const closeMenu = async () => { $('menuClose').click(); await idle(); };
+// labelled fields as "label=value|label=value"
+const fields = id => [...$(id).querySelectorAll('dl>div')].map(d => d.querySelector('dt').textContent + '=' + d.querySelector('dd').textContent).join('|');
 const wrongFor = i => { const s = sol()[i]; return s === 9 ? 1 : s + 1; };
 
 const results = [];
@@ -171,7 +173,7 @@ function checkLayout(label) {
     eq(qa('.mtab').map(b => b.textContent).join(), 'Play,Look,Stats,Rules,More', 'tabs');
     const shown = () => qa('.mpanel').filter(p => !p.hidden).map(p => p.id).join();
     eq(shown(), 'tab-play', 'opens on Play');
-    ok(/^Now playing: Easy No\. 1-0000012345/.test(txt('nowPlaying')), txt('nowPlaying'));
+    eq(fields('nowPlaying'), `Level=Easy|Puzzle number=1-0000012345|Time=0:00|Cells filled=${givens().length}/81|Hints=0|Mistakes=Check off`, 'the puzzle in play, field by field');
     const t0 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t0 < 5, 'clock stopped while the Menu is open');
     q('#mt-play').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); eq(shown(), 'tab-look', 'arrow key to Look');
     q('#mt-rules').click(); eq(shown(), 'tab-rules', 'Rules');
@@ -377,7 +379,7 @@ function checkLayout(label) {
       q(`.lvlopt[data-lv="${lv}"]`).click(); await sleep(10);
       eq(q('.lvlopt[aria-pressed=true]').dataset.lv, lv, 'picked');
       const L = E().LEVELS[lv];
-      eq(txt('lvlNote'), `${L.name}: ${L.givens[0]}\u2013${L.givens[1]} givens; needs ${L.says}.`, 'says what it means');
+      eq(txt('lvlNote'), `${L.name} needs ${L.says}.`, 'says what it means'); eq(q('.lvlopt[aria-pressed=true] small').textContent, `${L.givens[0]}\u2013${L.givens[1]} givens`, 'givens on the chip');
       W.__jl.seed(1000 + n);
       $('newGame').click(); await sleep(10);
       ok(!$('newConfirm').hidden && $('newGame').hidden, 'asks before leaving a puzzle in progress');
@@ -442,7 +444,8 @@ function checkLayout(label) {
     await menu('stats');
     eq(qa('#statsTable tr')[1].textContent, 'Easy435:002', 'Easy row');
     eq(qa('#statsTable tr')[2].textContent, 'Medium10\u20140', 'Medium row');
-    eq(qa('#statsTable tr')[5].textContent, 'All532', 'total row');
+    eq(fields('allTiles'), 'Played=5|Solved=3|Hints used=2', 'all levels');
+    ok(/^5 puzzles played, 3 solved\./.test(txt('statNote')), txt('statNote'));
     q('#mt-more').click(); await sleep(10);
     $('statReset').click(); await sleep(10);
     ok($('statReset').hidden && !$('statConfirm').hidden, 'confirm step');
@@ -451,6 +454,65 @@ function checkLayout(label) {
     $('statReset').click(); await sleep(10); $('statYes').click(); await sleep(10);
     eq(S().stats.easy.solved, 0, 'reset'); eq(S().stats.easy.best, null, 'best cleared');
     ok(/Statistics reset/.test(txt('statNote')), txt('statNote'));
+    await closeMenu();
+  });
+
+  await t('Menu > Play follows the game: time, cells filled, hints and mistakes; the record is that of the level picked', async () => {
+    const stats = { easy: { played: 4, solved: 3, best: 300000, hints: 2 }, hard: { played: 1, solved: 0, best: null, hints: 0 } };
+    await open(412, 915, fresh({ stats, opts: { check: true, auto: true, same: true, peers: true } }));
+    const e = empties(), n = givens().length;
+    await tap(e[0]); await pad(sol()[e[0]]); await tap(e[1]); await pad(wrongFor(e[1])); await tap(e[2]); await click('hint');
+    await menu();
+    ok(fields('nowPlaying').endsWith(`|Cells filled=${n + 3}/81|Hints=1|Mistakes=1`), fields('nowPlaying'));
+    ok(Math.abs(rect(q('.prog i')).width / rect(q('.prog')).width - (n + 3) / 81) < .01, 'the bar shows the same share');
+    eq(txt('recTitle'), 'Your Easy record', 'record of the level picked'); eq(fields('recTiles'), 'Played=5|Solved=3|Best, no hints=5:00', 'Easy');
+    q('.lvlopt[data-lv="hard"]').click(); await sleep(10);
+    eq(txt('recTitle'), 'Your Hard record', 'follows the choice'); eq(fields('recTiles'), 'Played=1|Solved=0|Best, no hints=\u2014', 'Hard');
+    await closeMenu();
+    for (const i of empties()) if (G().vals[i] !== sol()[i]) { await tap(i); await pad(sol()[i]); }
+    await idle(); if (!$('cel').hidden) $('cel').click();
+    await menu(); ok(fields('nowPlaying').includes('|Solved in=') && fields('nowPlaying').includes('Cells filled=81/81'), 'solved: ' + fields('nowPlaying')); await closeMenu();
+  });
+
+  await t('Menu > Look: the sample board shows the highlights that are on, and every colour\u2019s name can be read in every look', async () => {
+    await open(412, 915); await menu('look');
+    const n = c => qa('#preview .' + c).length;
+    eq([n('sel'), n('same'), n('peer')].join(), '1,2,14', 'both on');
+    $('optSame').click(); await sleep(10); eq(n('same'), 0, 'same digit off'); $('optPeers').click(); await sleep(10); eq(n('peer'), 0, 'row, column and box off');
+    const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const probe = W.document.createElement('i'); probe.style.color = 'var(--rail)'; $('menu').append(probe);
+    for (const look of ['jade', 'ink', 'paper']) {
+      q(`.themeopt[data-look="${look}"]`).click(); await sleep(10);
+      const bg = lum(W.getComputedStyle(probe).color);
+      for (const b of qa('.themeopt')) { const fg = lum(W.getComputedStyle(b).color), k = (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05); ok(k >= 4.5, `${look}: the name ${b.textContent} has contrast ${k.toFixed(1)}`); }
+    }
+    probe.remove(); await closeMenu();
+  });
+
+  for (const [w, h] of [[280, 653], [375, 812], [412, 915], [768, 1024], [1366, 768], [844, 390]]) await t(`Menu parts ${w}\u00d7${h}: readable text, even tiles and chips, one width, nothing cut off`, async () => {
+    await open(w, h, fresh({ stats: { expert: { played: 123, solved: 101, best: 4512000, hints: 456 } } }));
+    await menu();
+    const widths = new Set(), D = W.document;
+    for (const tb of qa('.mtab')) {
+      tb.click(); await sleep(20); widths.add(Math.round(rect($('menu')).width));
+      const p = q('.mpanel:not([hidden])'), at = tb.textContent + ': ', pr = rect(p);
+      ok(p.firstElementChild.tagName === 'H3', at + 'starts with a heading');
+      for (const x of p.querySelectorAll('h3')) if (x.offsetParent) ok(/Bungee/.test(W.getComputedStyle(x).fontFamily), at + 'heading in Bungee');
+      for (const x of p.querySelectorAll('*')) {
+        if (!x.offsetParent || ![...x.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
+        const fs = parseFloat(W.getComputedStyle(x).fontSize), low = x.matches('.opt small,.lvlopt small,.defs dd,p') ? 13 : 12, r = rect(x);
+        ok(fs >= low, `${at}"${x.textContent.slice(0, 30)}" is ${fs}px`);
+        ok(r.left >= pr.left - .5 && r.right <= pr.right + .5 && x.scrollWidth <= x.clientWidth + 1 || W.getComputedStyle(x).display === 'inline', `${at}"${x.textContent.slice(0, 30)}" is cut off`);
+      }
+      for (const g of p.querySelectorAll('dl.tiles,.themes')) {
+        const k = [...g.children].map(rect), same = f => Math.max(...k.map(f)) - Math.min(...k.map(f)) <= 1;
+        ok(same(r => r.width) && same(r => r.height), at + 'tiles in a group are the same size');
+        ok(Math.abs((Math.min(...k.map(r => r.left)) + Math.max(...k.map(r => r.right))) / 2 - mid(rect(g))) <= 1, at + 'the group is centred');
+      }
+      for (const b of p.querySelectorAll('button,a')) if (b.offsetParent) ok(rect(b).height >= 40, `${at}${b.textContent.slice(0, 20)} is ${rect(b).height}px high`);
+    }
+    eq(widths.size, 1, 'the Menu keeps one width in every tab');
+    if (w < h && w < 600) ok($('tab-look').hidden && (q('#mt-look').click(), rect(q('#tab-look').lastElementChild).bottom > .7 * h), 'Look fills most of the phone');
     await closeMenu();
   });
 
@@ -528,7 +590,7 @@ function checkLayout(label) {
         eq((cs.backgroundImage.match(/rgba?\([^)]*\)/g) || []).at(-1), rgb(nav), at + 'the Menu ends in the navigation bar\u2019s colour');
         eq(bar(), v('--rail'), at + 'status bar = the Menu\u2019s top');
         const sh = q('#menu .sheet'); ok(rect(sh).bottom <= h + .5 && sh.scrollWidth <= sh.clientWidth, at + 'the Menu scrolls only up and down');
-        if (w === 412) { q('#mt-look').click(); await sleep(10); q('.themeopt[data-theme="paper"]').click(); await sleep(10); eq(bar(), v('--rail'), at + 'a new look inside the Menu colours the status bar'); q('.themeopt[data-theme="jade"]').click(); await sleep(10); }
+        if (w === 412) { q('#mt-look').click(); await sleep(10); q('.themeopt[data-look="paper"]').click(); await sleep(10); eq(bar(), v('--rail'), at + 'a new look inside the Menu colours the status bar'); q('.themeopt[data-look="jade"]').click(); await sleep(10); }
       } else ok(r.left > 0 && r.top > 0 && r.right < w && r.bottom < h, at + 'the popup stays a popup');
       ok(inside(rect($('menuClose')), { left: 0, top: 0, right: w, bottom: h }) && rect($('menuClose')).width >= 40, at + 'the X is on screen and big enough');
       await closeMenu(); ok(!m.open, at + 'the X closes it'); eq(bar(), v('--glow'), at + 'status bar back to the top of the page');
@@ -538,7 +600,7 @@ function checkLayout(label) {
   await t('Look: colours are kept and applied before the page paints', async () => {
     await open(412, 915);
     await menu('look');
-    q('.themeopt[data-theme="paper"]').click(); await sleep(10);
+    q('.themeopt[data-look="paper"]').click(); await sleep(10);
     eq(W.document.documentElement.dataset.theme, 'paper', 'paper'); eq(S().theme, 'paper', 'saved');
     await closeMenu();
     await open(412, 915, null);

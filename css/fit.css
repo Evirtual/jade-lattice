@@ -6,8 +6,8 @@
   #tools{gap:5px}.tool{font-size:11px;gap:2px}.tool em{padding:1px 4px}
   #pad{grid-template-columns:repeat(3,1fr);gap:5px}.dig{height:40px;flex-direction:row;gap:6px}.dig small{margin-top:0}
   .sheet{padding-left:14px;padding-right:14px}.mtabs{margin-left:-14px;margin-right:-14px;padding-left:8px;padding-right:8px;gap:2px}.mtab{font-size:12px}
-  .themes.four{grid-template-columns:repeat(2,1fr)}
-  .sheet table{font-size:12px}.sheet th{font-size:10px;letter-spacing:.02em;padding:4px 3px}.sheet td{padding:5px 3px}
+  .now{padding:12px 10px}.now .tiles{grid-auto-flow:row;grid-template-columns:1fr 1fr}.nowtop dd{font-size:16px}
+  .sheet table{font-size:13px}.sheet th{padding:4px 3px}.sheet td{padding:8px 3px}
 }
 
 /* short: a small phone with the browser's own bars around the game */

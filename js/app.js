@@ -395,14 +395,20 @@ function togglePause() {
 
 // ---------- menu ----------
 let menuLevel = S.level;
+// labelled numbers side by side: the value big, its label under it
+const tiles = list => '<dl class="tiles">' + list.map(([label, v]) => `<div><dt>${label}</dt><dd${/^[A-Z]/.test(v) ? ' class="word"' : ''}>${v}</dd></div>`).join('') + '</dl>';
+const PREVIEW = ['5.467891.', '67.195.48', '1.83.2567'];   // the sample board in Look: the 5 in the middle row is picked
 function renderMenu() {
   const g = G();
+  const filled = g ? g.vals.filter(v => v > 0).length : 0;   // every digit on the board, the givens too
   $('nowPlaying').innerHTML = g
-    ? `Now playing: ${L(g.level).name} <span class="nw">No. ${E.serial(g.level, g.seed)}</span> \u00b7 <span class="nw">${g.done ? 'solved in ' + E.fmtTime(g.elapsed) : E.fmtTime(elapsed()) + ' on the clock'}</span>`
-    : 'No puzzle in play';
+    ? `<dl class="nowtop"><div><dt>Level</dt><dd>${L(g.level).name}</dd></div><div><dt>Puzzle number</dt><dd>${E.serial(g.level, g.seed)}</dd></div></dl>`
+      + `<div class="prog" aria-hidden="true"><i style="width:${filled / 81 * 100}%"></i></div>`
+      + tiles([[g.done ? 'Solved in' : 'Time', E.fmtTime(g.done ? g.elapsed : elapsed())], ['Cells filled', filled + '/81'], ['Hints', g.hints], ['Mistakes', S.opts.check ? g.mistakes : 'Check off']])
+    : '<p>No puzzle in play</p>';
   document.querySelectorAll('.lvlopt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lv === menuLevel)));
   const ml = L(menuLevel);
-  $('lvlNote').textContent = `${ml.name}: ${ml.givens[0]}\u2013${ml.givens[1]} givens; needs ${ml.says}.`;
+  $('lvlNote').innerHTML = `<b>${ml.name} needs</b> ${ml.says}.`;
   $('newGame').textContent = `New ${ml.name} puzzle`;
   $('optCheck').setAttribute('aria-checked', String(S.opts.check));
   $('optCheckNote').textContent = S.opts.check
@@ -411,16 +417,24 @@ function renderMenu() {
   $('optAuto').setAttribute('aria-checked', String(S.opts.auto));
   $('optSame').setAttribute('aria-checked', String(S.opts.same));
   $('optPeers').setAttribute('aria-checked', String(S.opts.peers));
-  document.querySelectorAll('.themeopt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === S.theme)));
+  document.querySelectorAll('.themeopt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.look === S.theme)));
+  $('preview').innerHTML = [0, 1, 2].map(b => '<div>' + PREVIEW.map((row, r) => [0, 1, 2].map(k => {
+    const c = b * 3 + k, v = row[c], sel = r === 1 && c === 5;
+    const cls = sel ? 'sel' : S.opts.same && v === '5' ? 'same' : S.opts.peers && (r === 1 || c === 5 || b === 1) ? 'peer' : '';
+    return `<i class="${cls}">${v === '.' ? '' : v}</i>`;
+  }).join('')).join('') + '</div>').join('');
   // stats
+  const rec = S.stats[menuLevel];
+  $('recTitle').textContent = `Your ${ml.name} record`;
+  $('recTiles').innerHTML = tiles([['Played', rec.played], ['Solved', rec.solved], ['Best, no hints', rec.best == null ? '\u2014' : E.fmtTime(rec.best)]]);
   let tp = 0, ts = 0, th = 0;
   const rows = E.ORDER.map(lv => {
     const x = S.stats[lv]; tp += x.played; ts += x.solved; th += x.hints;
     return `<tr><td>${L(lv).name}</td><td>${x.played}</td><td>${x.solved}</td><td>${x.best == null ? '\u2014' : E.fmtTime(x.best)}</td><td>${x.hints}</td></tr>`;
   });
-  $('statsTable').innerHTML = '<tr><th>Level</th><th>Played</th><th>Solved</th><th>Best<br>no hints</th><th>Hints</th></tr>' + rows.join('')
-    + `<tr class="tot"><td>All</td><td>${tp}</td><td>${ts}</td><td></td><td>${th}</td></tr>`;
-  $('statNote').textContent = `${tp} played, ${ts} solved so far. Resetting sets every level back to zero and clears best times; the puzzle in play stays.`;
+  $('statsTable').innerHTML = '<tr><th>Level</th><th>Played</th><th>Solved</th><th>Best<br>no hints</th><th>Hints</th></tr>' + rows.join('');
+  $('allTiles').innerHTML = tiles([['Played', tp], ['Solved', ts], ['Hints used', th]]);
+  $('statNote').textContent = `${tp} ${tp === 1 ? 'puzzle' : 'puzzles'} played, ${ts} solved. Resetting sets every level back to zero and clears best times; the puzzle in play stays.`;
 }
 function buildStatic() {
   $('lvlOpts').innerHTML = E.ORDER.map(lv => `<button class="theme lvlopt" data-lv="${lv}" aria-pressed="false"><b>${L(lv).name}</b><small>${L(lv).givens[0]}\u2013${L(lv).givens[1]} givens</small></button>`).join('');
@@ -443,7 +457,7 @@ mtabs.forEach((b, i) => {
 });
 function confirmNew(on) {
   $('newGame').hidden = on; $('newConfirm').hidden = !on;
-  if (on) $('newAsk').textContent = `Leave this ${L(G().level).name} puzzle? It stays counted as played, not solved, and can't be come back to.`;
+  if (on) $('newAsk').textContent = `Leave this ${L(G().level).name} puzzle? It stays counted as played, not solved, and you can\u2019t come back to it.`;
 }
 function confirmStats(on) {
   $('statReset').hidden = on; $('statConfirm').hidden = !on;
@@ -495,7 +509,7 @@ $('optCheck').onclick = toggle('check');
 $('optAuto').onclick = toggle('auto');
 $('optSame').onclick = toggle('same');
 $('optPeers').onclick = toggle('peers');
-document.querySelectorAll('.themeopt').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.theme; save(); applyTheme(); renderMenu(); }));
+document.querySelectorAll('.themeopt').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.look; save(); applyTheme(); renderMenu(); }));
 $('statReset').onclick = () => { confirmStats(true); $('statYes').focus(); };
 $('statNo').onclick = () => confirmStats(false);
 $('statYes').onclick = () => {
