@@ -522,6 +522,7 @@ function checkLayout(label) {
     eq(seen(), 2, 'heading and download show on the web');
     eq(a.href, 'https://arcade.edgarasneverdauskas.com/apk/jade-lattice.apk', 'address'); ok(a.hasAttribute('download'), 'a download');
     eq(a.textContent.replace(/\u00a0/g, ' '), 'Download the test app (about 3 MB)', 'says it is a test app, and its size');
+    eq(q('.apkcard p').textContent, 'This is a test build.', 'the note'); ok(!/google play/i.test($('menu').textContent), 'no word of Google Play before the game is there');
     ok(rect(a).height >= 40 && inside(rect(a), rect(q('#menu .sheet'))), 'big enough to tap, and on the page');
     await closeMenu();
     W.Capacitor = {}; await menu('more');
