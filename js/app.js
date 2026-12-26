@@ -410,6 +410,7 @@ function renderMenu() {
   const ml = L(menuLevel);
   $('lvlNote').innerHTML = `<b>${ml.name} needs</b> ${ml.says}.`;
   $('newGame').textContent = `New ${ml.name} puzzle`;
+  document.querySelectorAll('.webonly').forEach(x => { x.hidden = !!window.Capacitor; });   // the Android app does not offer itself
   $('optCheck').setAttribute('aria-checked', String(S.opts.check));
   $('optCheckNote').textContent = S.opts.check
     ? 'On: digits that differ from the solution turn red, and each one you place is counted as a mistake.'

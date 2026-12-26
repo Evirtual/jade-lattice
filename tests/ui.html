@@ -516,6 +516,19 @@ function checkLayout(label) {
     await closeMenu();
   });
 
+  await t('Menu > More offers the Android test app on the web, and not inside the Android app', async () => {
+    await open(375, 812); await menu('more');
+    const a = $('apk'), seen = () => qa('.webonly').filter(x => x.offsetParent).length;
+    eq(seen(), 2, 'heading and download show on the web');
+    eq(a.href, 'https://arcade.edgarasneverdauskas.com/apk/jade-lattice.apk', 'address'); ok(a.hasAttribute('download'), 'a download');
+    eq(a.textContent.replace(/\u00a0/g, ' '), 'Download the test app (about 3 MB)', 'says it is a test app, and its size');
+    ok(rect(a).height >= 40 && inside(rect(a), rect(q('#menu .sheet'))), 'big enough to tap, and on the page');
+    await closeMenu();
+    W.Capacitor = {}; await menu('more');
+    eq(seen(), 0, 'nothing of it inside the app'); ok(!a.offsetParent, 'no download inside the app');
+    await closeMenu();
+  });
+
   await t('355x640: no text ends with one short word alone on its last line (main screen and every Menu page)', async () => {
     await open(355, 640);
     const D = W.document, rg = D.createRange(), cs = e => W.getComputedStyle(e);

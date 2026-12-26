@@ -197,7 +197,8 @@ dialog::backdrop{background:#000a}   /* its ends: see the end of this file */
 .nowtop dd{font:700 18px/1.2 Rubik;color:var(--acc2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .prog{height:6px;margin:12px 0;border-radius:3px;overflow:hidden;background:var(--deep)}.prog i{display:block;height:100%;border-radius:3px;background:var(--acc)}
 .now .tiles{gap:6px}.now .tiles div{padding:10px 2px 9px}.now .tiles dd{font-size:17px;line-height:21px}.now .tiles dd.word{font-size:13px}
-.linkb{display:grid;place-items:center;color:var(--ink);text-decoration:none}
+.apkcard{padding:12px 14px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}.sheet .apkcard p{margin:0 0 4px;font-size:14px}
+.linkb:not([hidden]){display:grid;place-items:center;height:auto;min-height:46px;padding:8px 12px;line-height:1.25;white-space:normal;text-align:center;text-wrap:balance;color:var(--ink);text-decoration:none}
 /* the sample board in Look: one row of boxes, drawn like the real one */
 .preview{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;border-radius:10px;overflow:hidden;background:var(--thick)}
 .preview div{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}
