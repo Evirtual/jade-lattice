@@ -530,6 +530,50 @@ function checkLayout(label) {
     await closeMenu();
   });
 
+  await t('a new puzzle is made beside the page: the page keeps going, the puzzle is the same, the last request counts, and it works without a worker', async () => {
+    await open(412, 915);
+    const wants = (lv, seed) => { const p = E().generate(lv, seed); return E().encode(p.puzzle); };
+    const start = async (lv, seed) => { await menu('play'); q(`.lvlopt[data-lv="${lv}"]`).click(); W.__jl.seed(seed); $('newGame').click(); };
+    W.__jl.fast = false;
+    let ticks = 0; const iv = setInterval(() => { if (W.__jl.busy) ticks++; }, 5);
+    await start('expert', 20); ok(W.__jl.busy, 'making'); ok(/^Making an Expert puzzle/.test(txt('msg')), txt('msg'));
+    await sleep(40); if (W.__jl.busy) { await menu('play'); ok(/^Making your puzzle/.test(txt('nowPlaying')), 'the Menu says it is being made: ' + txt('nowPlaying')); }
+    await idle(); clearInterval(iv);
+    ok(ticks >= 12, `the page went on while the puzzle was made (${ticks} ticks)`);
+    if ($('menu').open) { ok(fields('nowPlaying').startsWith('Level=Expert|Puzzle number=4-0000000020'), 'the open Menu follows: ' + fields('nowPlaying')); await sleep(60); eq(W.__jl.elapsed(), 0, 'the clock waits for the Menu'); await closeMenu(); }
+    eq(G().puzzle, wants('expert', 20), 'the same puzzle as made on the page'); eq(W.__jl.sol().join(''), E().generate('expert', 20).solution.join(''), 'and its solution');
+    await start('expert', 20); await start('hard', 7); await idle(); await sleep(400);
+    eq(G().level + G().seed, 'hard7', 'a second request while the first is being made: the second counts'); eq(G().puzzle, wants('hard', 7), 'its puzzle'); eq(txt('vLevel'), 'Hard', 'bar');
+    W.Worker.prototype.postMessage = () => { throw new Error('no worker'); };
+    await start('medium', 5); await idle(); eq(G().puzzle, wants('medium', 5), 'without a worker the page makes it itself');
+    W.__jl.fast = true;
+  });
+
+  await t('the win screen is drawn once ahead, unseen: it can\u2019t be tapped or read, is over in a moment, waits for the Menu, and a real win replaces it', async () => {
+    const on = () => $('cel').classList.contains('warm'), until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await sleep(10); return f(); };
+    await open(412, 915); W.__jl.fast = false;
+    ok(await until(on, 4000), 'drawn ahead'); ok($('cel').hidden && $('cel').getAttribute('aria-hidden') === 'true', 'still counts as hidden');
+    ok(+W.getComputedStyle($('cel')).opacity <= .01, 'too faint to see'); ok(!$('cel').contains(W.document.elementFromPoint(200, 400)), 'taps go to the game');
+    ok(await until(() => !on(), 1500), 'over in a moment'); ok(!$('cel').hasAttribute('aria-hidden') && !$('cel').getClientRects().length, 'gone');
+    await open(412, 915); W.__jl.fast = false; await menu(); await sleep(1700); ok(!on(), 'not while the Menu is open');
+    await closeMenu(); const t0 = W.performance.now(); ok(await until(on, 4500), 'after the Menu'); ok(W.performance.now() - t0 >= 1900, 'not until 2 s after the last touch');
+    W.__jl.celebrate({ title: 'Solved!', line: 'Easy', text: '1:00', rc: '#5fe0a8' }); ok(!on() && !$('cel').hidden && +W.getComputedStyle($('cel')).opacity === 1 || !on() && W.getComputedStyle($('cel')).animationName === 'celIn', 'a win shows in full');
+    ok(!$('cel').hasAttribute('aria-hidden'), 'and can be read'); W.__jl.fast = true;
+  });
+
+  await t('a tap redraws only what changed, and every cell still says what it holds', async () => {
+    await open(412, 915);
+    const e = empties(); await click('notes'); for (const i of e.slice(0, 12)) { await tap(i); await pad(1 + i % 9); await pad(1 + (i + 3) % 9); } await click('notes');
+    await tap(e[0]); await sleep(20);
+    let n = 0; const mo = new W.MutationObserver(l => { n += l.filter(x => x.type === 'childList').length; }); mo.observe($('grid'), { childList: true, subtree: true });
+    S().opts.same = false; await tap(e[1]); await tap(e[2]); await sleep(20); eq(n, 0, 'picking a cell redraws no digits or notes'); mo.disconnect(); S().opts.same = true;
+    const says = when => { const gv = E().decode(G().puzzle); for (let i = 0; i < 81; i++) { const v = G().vals[i], m = G().notes[i];
+      eq(cell(i).getAttribute('aria-label'), `Row ${E().ROW(i) + 1}, column ${E().COL(i) + 1}: ` + (v ? v + (gv[i] ? ', given' : '') : m ? 'notes ' + E().digitsOf(m).join(' ') : 'empty'), when);
+      eq(cell(i).querySelector('.v')?.textContent || '', v ? String(v) : '', when + ', digit'); } };
+    says('notes'); await tap(e[1]); await pad(sol()[e[1]]); says('a digit'); await click('undo'); says('undo'); await click('pauseBtn'); eq($('pauseBtn').getAttribute('aria-label'), 'Resume', 'pause button'); await click('resume'); eq($('pauseBtn').getAttribute('aria-label'), 'Pause', 'pause button'); says('after a pause');
+    await menu('play'); W.__jl.seed(99); $('newGame').click(); await sleep(10); if (!$('newConfirm').hidden) $('newYes').click(); await idle(); says('a new puzzle');
+  });
+
   await t('355x640: no text ends with one short word alone on its last line (main screen and every Menu page)', async () => {
     await open(355, 640);
     const D = W.document, rg = D.createRange(), cs = e => W.getComputedStyle(e);

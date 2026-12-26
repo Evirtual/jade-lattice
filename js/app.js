@@ -98,7 +98,7 @@ function buildGrid() {
   }
   $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button class="dig" data-d="${d}"><b>${d}</b><small></small></button>`).join('');
 }
-const cellKey = [];
+const cellKey = [], cellHtml = [];
 function renderGrid() {
   const g = G(), sel = g ? g.sel : -1, v = g ? g.vals : null;
   const selV = sel >= 0 && v ? v[sel] : 0;
@@ -106,7 +106,7 @@ function renderGrid() {
   const hidden = paused || busy || !g;
   for (let i = 0; i < 81; i++) {
     const c = cells[i];
-    if (hidden) { if (cellKey[i] !== 'x') { c.className = 'cell'; c.innerHTML = ''; c.removeAttribute('aria-label'); cellKey[i] = 'x'; } continue; }
+    if (hidden) { if (cellKey[i] !== 'x') { c.className = 'cell'; c.innerHTML = ''; c.removeAttribute('aria-label'); cellKey[i] = 'x'; cellHtml[i] = ''; } continue; }
     const val = v[i], gv = PZ[i];
     const cls = ['cell'];
     if (gv) cls.push('given');
@@ -126,8 +126,8 @@ function renderGrid() {
     cellKey[i] = key;
     const was = c.querySelector('.v')?.textContent;
     c.className = cls.join(' ');
-    c.innerHTML = html;
-    c.setAttribute('aria-label', label);
+    if (cellHtml[i] !== html) { cellHtml[i] = html; c.innerHTML = html; c.setAttribute('aria-label', label); }
+    else if (!html || !c.hasAttribute('aria-label')) c.setAttribute('aria-label', label);
     if (val && String(val) !== was && !gv && !fast && !RM.matches && popNext === i) c.classList.add('pop');
   }
   popNext = -1;
@@ -181,14 +181,14 @@ function render() {
   setText($('vLevel'), L(g ? g.level : S.level).name);
   setText($('vTime'), E.fmtTime(elapsed()));
   const mi = $('vMist');
-  if (S.opts.check) { $('lMist').textContent = 'Mistakes'; setText(mi, g ? String(g.mistakes) : '0'); mi.className = g && g.mistakes ? 'bad' : ''; }
-  else { $('lMist').textContent = 'Mistakes'; setText(mi, 'Check off'); mi.className = 'off'; }
+  if (S.opts.check) { setText($('lMist'), 'Mistakes'); setText(mi, g ? String(g.mistakes) : '0'); mi.className = g && g.mistakes ? 'bad' : ''; }
+  else { setText($('lMist'), 'Mistakes'); setText(mi, 'Check off'); mi.className = 'off'; }
   for (const b of document.querySelectorAll('#bar b')) fitVal(b);
   const used = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   if (g) for (const v of g.vals) used[v]++;
   document.querySelectorAll('.dig').forEach(b => {
     const d = +b.dataset.d, left = Math.max(0, 9 - used[d]);
-    b.querySelector('small').textContent = g ? String(left) : '';
+    setText(b.querySelector('small'), g ? String(left) : '');
     b.classList.toggle('full', !!g && left === 0);
     b.classList.toggle('note', S.notes);
     b.disabled = off;
@@ -196,8 +196,8 @@ function render() {
     b.title = `${d} (${left} left to place)`;
   });
   $('notes').setAttribute('aria-pressed', String(S.notes));
-  $('notesState').textContent = S.notes ? 'on' : 'off';
-  $('hintCount').textContent = g ? String(g.hints) : '0';
+  setText($('notesState'), S.notes ? 'on' : 'off');
+  setText($('hintCount'), g ? String(g.hints) : '0');
   $('hint').setAttribute('aria-label', `Hint, ${g ? g.hints : 0} used in this puzzle`);
   $('undo').disabled = off || !g.undo.length;
   $('erase').disabled = off;
@@ -211,7 +211,10 @@ function render() {
   message();
   note = ''; noteTone = '';
 }
+let pauseDrawn = null;
 function renderPause() {
+  if (pauseDrawn === paused) return;
+  pauseDrawn = paused;
   $('pauseBtn').innerHTML = paused
     ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
@@ -339,7 +342,7 @@ function finish() {
   const lv = L(g.level).name, best = st.best;
   // a new puzzle started in the second before it shows (from the Menu) skips it: it belongs to the puzzle just solved
   setTimeout(() => S.g === g && celebrate({ title: g.newBest ? 'New best!' : 'Solved!', line: `${lv} \u00b7 No.\u00a0${String(E.serial(g.level, g.seed)).replace(/-/g, '\u2011')}`, text: E.fmtTime(g.elapsed),
-    rc: '#5fe0a8', grad: 'linear-gradient(#f2fff8,#a8f5cf 45%,#2fc489 80%,#0d6b47)', shadow: 'drop-shadow(0 4px 0 #053a26) drop-shadow(0 0 24px #5fe0a8aa)', art: JADE_ART,
+    ...JADE_CEL, art: JADE_ART,
     sub: [g.hints ? `${g.hints} hint${g.hints > 1 ? 's' : ''} used` : 'no hints', best != null ? `best ${lv} time ${E.fmtTime(best)}` : ''].filter(Boolean) }), fast || RM.matches ? 0 : 1000);
 }
 function waveBoard() {
@@ -368,14 +371,25 @@ function waveBoard() {
   }
 }
 function bump(el) { if (fast || RM.matches) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+let maker = null, making = 0;                            // the worker, and the number of the latest request
+function makeAway(level, seed, id) {
+  return new Promise((ok, no) => {
+    try { maker ||= new Worker('js/engine.js'); } catch { return no(); }
+    maker.onmessage = e => { if (e.data.id === id) e.data.p ? ok(e.data.p) : no(); };
+    maker.onerror = () => { maker = null; no(); };
+    maker.postMessage({ id, level, seed });
+  });
+}
 function newGame(level, why = '') {
   busy = true; paused = false;
   if (S.g && runFrom != null) { S.g.elapsed += performance.now() - runFrom; runFrom = null; }
   S.level = level;
   render();
-  const make = () => {
-    let seed = nextSeed ?? randSeed(), p = null;
-    nextSeed = null;
+  const id = ++making, first = nextSeed ?? randSeed();
+  nextSeed = null;
+  const make = (p = null) => {
+    if (id !== making) return;                           // another puzzle was asked for meanwhile
+    let seed = first;
     for (let k = 0; !p && k < 5; k++) { try { p = E.generate(level, seed); } catch { seed = randSeed(); } }
     PZ = p.puzzle; SOL = p.solution;
     S.g = { level, seed: p.seed, puzzle: E.encode(p.puzzle), vals: p.puzzle.slice(), notes: Array(81).fill(0), hinted: [], undo: [],
@@ -383,9 +397,9 @@ function newGame(level, why = '') {
     busy = false;
     note = why || `New ${L(level).name} puzzle, No. ${E.serial(level, p.seed)} \u00b7 ${p.givens} givens`;
     if (why) noteTone = 'bad';
-    save(); render();
+    save(); render(); if (menuOpen()) renderMenu();
   };
-  if (fast) make(); else setTimeout(make, 30);   // let the "Making" message paint first
+  if (fast) make(); else setTimeout(() => makeAway(level, first, id).then(make, () => make()), 30);   // let the "Making" message paint first
 }
 function togglePause() {
   const g = G();
@@ -399,13 +413,13 @@ let menuLevel = S.level;
 const tiles = list => '<dl class="tiles">' + list.map(([label, v]) => `<div><dt>${label}</dt><dd${/^[A-Z]/.test(v) ? ' class="word"' : ''}>${v}</dd></div>`).join('') + '</dl>';
 const PREVIEW = ['5.467891.', '67.195.48', '1.83.2567'];   // the sample board in Look: the 5 in the middle row is picked
 function renderMenu() {
-  const g = G();
+  const g = busy ? null : G();                           // while a puzzle is being made, the last one is no longer in play
   const filled = g ? g.vals.filter(v => v > 0).length : 0;   // every digit on the board, the givens too
   $('nowPlaying').innerHTML = g
     ? `<dl class="nowtop"><div><dt>Level</dt><dd>${L(g.level).name}</dd></div><div><dt>Puzzle number</dt><dd>${E.serial(g.level, g.seed)}</dd></div></dl>`
       + `<div class="prog" aria-hidden="true"><i style="width:${filled / 81 * 100}%"></i></div>`
       + tiles([[g.done ? 'Solved in' : 'Time', E.fmtTime(g.done ? g.elapsed : elapsed())], ['Cells filled', filled + '/81'], ['Hints', g.hints], ['Mistakes', S.opts.check ? g.mistakes : 'Check off']])
-    : '<p>No puzzle in play</p>';
+    : `<p>${busy ? 'Making your puzzle\u2026' : 'No puzzle in play'}</p>`;
   document.querySelectorAll('.lvlopt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lv === menuLevel)));
   const ml = L(menuLevel);
   $('lvlNote').innerHTML = `<b>${ml.name} needs</b> ${ml.says}.`;
@@ -489,7 +503,7 @@ $('hint').onclick = hint;
 $('pauseBtn').onclick = togglePause;
 $('resume').onclick = togglePause;
 $('doneLevels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) newGame(b.dataset.lv); });
-$('menuBtn').onclick = () => { menuLevel = G() && !G().done ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); };
+$('menuBtn').onclick = () => { menuLevel = G() && !G().done && !busy ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); };
 // after the Menu: the status bar back to the top of the page, the clock on. Run at once by the Menu's own buttons, and by the close event for Escape
 // (which fires later, and not at all in a page the browser is not drawing); running twice is harmless
 function menuClosed() { if (cel.hidden) statusBar(THEME_BG[S.theme]); syncClock(); render(); }
@@ -500,7 +514,7 @@ $('menu').addEventListener('click', e => { if (e.target === $('menu')) shutMenu(
 $('lvlOpts').addEventListener('click', e => { const b = e.target.closest('.lvlopt'); if (b) { menuLevel = b.dataset.lv; confirmNew(false); renderMenu(); } });
 $('newGame').onclick = () => {
   const g = G();
-  if (g && !g.done && g.counted) { confirmNew(true); $('newYes').focus(); return; }
+  if (g && !g.done && g.counted && !busy) { confirmNew(true); $('newYes').focus(); return; }
   shutMenu(); newGame(menuLevel);
 };
 $('newNo').onclick = () => confirmNew(false);
@@ -559,7 +573,22 @@ cel.id = 'cel'; cel.hidden = true;
 cel.setAttribute('role', 'dialog'); cel.setAttribute('aria-modal', 'true'); cel.setAttribute('aria-labelledby', 'celTitle'); cel.setAttribute('aria-describedby', 'celLine celAmt celSub');
 cel.innerHTML = '<div class="rays" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div class="box"><div class="art" aria-hidden="true"></div><h2 id="celTitle"></h2><p id="celLine"></p><p id="celAmt"></p><p id="celSub"></p><p class="hint">Tap to continue</p></div>';
 document.body.append(cel);
+let warmT = 0, touched = -1e9;                            // when the player last touched the game
+for (const t of ['pointerdown', 'click', 'keydown']) addEventListener(t, () => { touched = performance.now(); }, true);
+const warmEnd = () => { clearTimeout(warmT); if (cel.classList.contains('warm')) { cel.classList.remove('warm', 'in'); cel.removeAttribute('aria-hidden'); } };
+// the win screen's effects, drawn once ahead at 1% while the game waits: the browser prepares them then, not as the first win opens.
+// Preparing them stops a slow phone for a moment too, so it waits until nothing was touched for 2 s
+function warmWin() {
+  if (fast || !cel.hidden) return;
+  if (busy || menuOpen() || document.hidden || celebrating || performance.now() - touched < 2000) { setTimeout(warmWin, 1000); return; }
+  cel.style.setProperty('--rc', JADE_CEL.rc); cel.style.setProperty('--grad', JADE_CEL.grad); cel.style.setProperty('--tsh', JADE_CEL.shadow);
+  cel.querySelector('.art').innerHTML = JADE_ART; cel.querySelector('#celTitle').textContent = 'Solved!'; cel.querySelector('#celAmt').textContent = '0:00';
+  const cv = cel.querySelector('canvas'); cv.width = cv.height = 0;
+  cel.setAttribute('aria-hidden', 'true'); cel.classList.add('warm', 'in'); warmT = setTimeout(warmEnd, 450);
+}
+document.fonts?.ready.then(() => setTimeout(warmWin, 1300));   // once per visit; a win before that simply does without
 function celebrate(o) {
+  warmEnd();
   const q = s => cel.querySelector(s), amt = q('#celAmt');
   cel.style.setProperty('--rc', o.rc);
   if (o.grad) cel.style.setProperty('--grad', o.grad); else cel.style.removeProperty('--grad');
@@ -638,6 +667,7 @@ function celFit(t, min = 16) {
   let fs = parseFloat(getComputedStyle(t).fontSize), k = 0;
   while (t.scrollWidth > t.clientWidth + .5 && fs > min && k++ < 80) { fs -= .5; t.style.fontSize = fs + 'px'; }
 }
+const JADE_CEL = { rc: '#5fe0a8', grad: 'linear-gradient(#f2fff8,#a8f5cf 45%,#2fc489 80%,#0d6b47)', shadow: 'drop-shadow(0 4px 0 #053a26) drop-shadow(0 0 24px #5fe0a8aa)' };
 const CEL_FAST = () => fast, CEL_TICK = () => {}, fmt = x => x.toFixed(2);
 const JADE_ART = '<svg viewBox="0 0 64 64"><g transform="rotate(45 32 32)"><rect x="14" y="14" width="36" height="36" rx="6" fill="#2fc489"/><rect x="14" y="14" width="36" height="36" rx="6" fill="none" stroke="#c9ffe6" stroke-width="2.5"/><path d="M26 14v36M38 14v36M14 26h36M14 38h36" stroke="#0d6b47" stroke-width="2"/></g><path d="M22 33l7 7 14-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 if (TEST) window.__jl = {

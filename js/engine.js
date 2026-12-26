@@ -256,3 +256,9 @@ const Engine = (() => {
     count, solve, grade, generate, encode, decode, options, fmtTime, serial };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
+// the game also starts this file as a worker, so a puzzle that takes long to make doesn't stop the page
+if (typeof importScripts === 'function') onmessage = e => {
+  const { id, level, seed } = e.data; let p = null;
+  try { p = Engine.generate(level, seed); } catch {}
+  postMessage({ id, p });
+};
