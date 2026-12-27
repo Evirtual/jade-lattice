@@ -503,10 +503,33 @@ $('hint').onclick = hint;
 $('pauseBtn').onclick = togglePause;
 $('resume').onclick = togglePause;
 $('doneLevels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) newGame(b.dataset.lv); });
-$('menuBtn').onclick = () => { menuLevel = G() && !G().done && !busy ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); };
+$('menuBtn').onclick = () => { menuLevel = G() && !G().done && !busy ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); syncBack(); };
 // after the Menu: the status bar back to the top of the page, the clock on. Run at once by the Menu's own buttons, and by the close event for Escape
 // (which fires later, and not at all in a page the browser is not drawing); running twice is harmless
-function menuClosed() { if (cel.hidden) statusBar(THEME_BG[S.theme]); syncClock(); render(); }
+function menuClosed() { if (cel.hidden) statusBar(THEME_BG[S.theme]); syncClock(); render(); syncBack(); }
+// back and Escape go one step back: a question in the Menu first, then the Menu or the win screen, and only then out of the game.
+// The Android app sends its back button the same way (app/native.js: a cancel event to the Menu, a tap to the win screen)
+function dropQuestion() {
+  const open = id => $(id).getClientRects().length > 0;     // one left open in another tab doesn't count
+  if (open('newConfirm')) { confirmNew(false); $('newGame').focus(); return true; }
+  if (open('statConfirm')) { confirmStats(false); $('statReset').focus(); return true; }
+  return false;
+}
+$('menu').addEventListener('cancel', e => { if (dropQuestion()) e.preventDefault(); });
+// in a browser: one history entry while the Menu or the win screen is open, for back to take
+const somethingOpen = () => menuOpen() || !cel.hidden, hasEntry = () => !!(history.state && history.state.over);
+let dropping = false;                                       // the entry is being taken away by the game itself
+function syncBack() {
+  if (window.Capacitor || dropping) return;
+  if (somethingOpen() && !hasEntry()) history.pushState({ over: 1 }, '');
+  else if (!somethingOpen() && hasEntry()) { dropping = true; history.back(); }
+}
+addEventListener('popstate', () => {
+  if (dropping) dropping = false;
+  else if (menuOpen()) { if (!dropQuestion()) shutMenu(); }
+  else if (!cel.hidden) cel.onclick?.();
+  syncBack();                                               // still something open: the next back needs an entry too
+});
 function shutMenu() { $('menu').close(); menuClosed(); }
 $('menuClose').onclick = shutMenu;
 $('menu').addEventListener('close', menuClosed);
@@ -598,7 +621,7 @@ function celebrate(o) {
   q('#celSub').replaceChildren(...(o.sub || []).map(t => Object.assign(document.createElement('span'), { textContent: t })));
   const final = o.amount != null ? '+' + fmt(o.amount) : o.text || '';
   cel.dataset.quiet = o.quiet ? '1' : '';
-  cel.hidden = false; statusBar('#000000'); cel.classList.remove('in', 'pulse'); void cel.offsetWidth; if (!CEL_FAST()) cel.classList.add('in');   // tests see it settled
+  cel.hidden = false; syncBack(); statusBar('#000000'); cel.classList.remove('in', 'pulse'); void cel.offsetWidth; if (!CEL_FAST()) cel.classList.add('in');   // tests see it settled
   // the title and the amount keep to one line (smaller if they must); the small lines may wrap, but balanced, so no word is left alone
   celFit(q('#celTitle')); amt.textContent = final; celFit(amt);
   celNoLone(q('#celLine')); q('#celSub').querySelectorAll('span').forEach(celNoLone);
@@ -639,7 +662,7 @@ function celebrate(o) {
     const tap = () => {
       if (counting) { rate = Math.max(rate, (1 - pos) / 600); return; }
       if (!CEL_FAST() && performance.now() - shownAt < 700) return;   // the result stays up a moment before a tap can close it
-      alive = false; cel.hidden = true; statusBar(THEME_BG[S.theme]); cel.onclick = null; removeEventListener('keydown', key, true); done();
+      alive = false; cel.hidden = true; syncBack(); statusBar(THEME_BG[S.theme]); cel.onclick = null; removeEventListener('keydown', key, true); done();
     };
     const key = e => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); tap(); } };
     cel.onclick = tap; addEventListener('keydown', key, true);
@@ -670,6 +693,7 @@ function celFit(t, min = 16) {
 const JADE_CEL = { rc: '#5fe0a8', grad: 'linear-gradient(#f2fff8,#a8f5cf 45%,#2fc489 80%,#0d6b47)', shadow: 'drop-shadow(0 4px 0 #053a26) drop-shadow(0 0 24px #5fe0a8aa)' };
 const CEL_FAST = () => fast, CEL_TICK = () => {}, fmt = x => x.toFixed(2);
 const JADE_ART = '<svg viewBox="0 0 64 64"><g transform="rotate(45 32 32)"><rect x="14" y="14" width="36" height="36" rx="6" fill="#2fc489"/><rect x="14" y="14" width="36" height="36" rx="6" fill="none" stroke="#c9ffe6" stroke-width="2.5"/><path d="M26 14v36M38 14v36M14 26h36M14 38h36" stroke="#0d6b47" stroke-width="2"/></g><path d="M22 33l7 7 14-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+syncBack();                                                 // a reload with the Menu open leaves an entry behind
 if (TEST) window.__jl = {
   celebrate,
   get S() { return S; }, get busy() { return busy; }, E, save,

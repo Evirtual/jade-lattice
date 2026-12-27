@@ -574,6 +574,32 @@ function checkLayout(label) {
     await menu('play'); W.__jl.seed(99); $('newGame').click(); await sleep(10); if (!$('newConfirm').hidden) $('newYes').click(); await idle(); says('a new puzzle');
   });
 
+  await t('back and Escape go one step back: a question, then the Menu or the win screen; the puzzle and its clock stay', async () => {
+    const back = async () => { W.history.back(); await sleep(120); }, entry = () => !!(W.history.state && W.history.state.over);
+    // what Escape and the Android app's back button do to an open dialog
+    const cancel = async () => { const d = $('menu'); if (d.dispatchEvent(new W.Event('cancel', { cancelable: true }))) d.close(); await sleep(120); };
+    await open(412, 915); const e = empties(), page = W.document;
+    await tap(e[0]); await pad(sol()[e[0]]); ok(!entry(), 'nothing open: back leaves the game');
+    for (const [how, go] of [['back', back], ['Escape', cancel]]) {
+      await menu('play'); ok(entry(), how + ': the open Menu has a step');
+      $('newGame').click(); await sleep(10); ok(!$('newConfirm').hidden, 'asks'); await go();
+      ok($('menu').open && $('newConfirm').hidden && !$('newGame').hidden, how + ' closes the question, not the Menu');
+      $('newGame').click(); await sleep(10); q('#mt-more').click(); $('statReset').click(); await sleep(10); await go();
+      ok($('menu').open && $('statConfirm').hidden, how + ' closes the reset question'); eq(S().stats.easy.played, 1, 'nothing reset');
+      await go(); ok(!$('menu').open, how + ' closes the Menu, also with a question left open in another tab'); ok(!entry(), how + ': no step left over');
+    }
+    await menu(); await closeMenu(); await sleep(120); ok(!entry(), 'the X leaves no step behind');
+    await menu(); await closeMenu(); await menu(); await sleep(150); ok($('menu').open && entry(), 'closed and opened again at once: stays open, with its step'); await back(); ok(!$('menu').open, 'and back closes it');
+    ok(W.document === page && G().vals[e[0]] === sol()[e[0]], 'the same page, the digit still there');
+    const at = W.__jl.elapsed(); W.document.dispatchEvent(new W.Event('visibilitychange')); const kept = JSON.parse(localStorage.getItem(KEY)).g;
+    ok(kept.vals[e[0]] === sol()[e[0]] && Math.abs(kept.elapsed - at) < 200, 'leaving the screen saves the puzzle and its clock');
+    for (const i of empties()) if (G().vals[i] !== sol()[i]) { await tap(i); await pad(sol()[i]); }
+    await idle(); ok(!$('cel').hidden && entry(), 'the win screen has a step'); await back(); ok($('cel').hidden && !entry() && !$('doneCover').hidden, 'back closes it: the solved puzzle');
+    W.__jl.celebrate({ title: 'Solved!', text: '1:00', rc: '#5fe0a8' }); await sleep(20);
+    W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await sleep(120); ok($('cel').hidden && !entry(), 'Escape closes it too');
+    W.Capacitor = {}; await menu(); ok(!entry(), 'the Android app uses its own back button, no step'); await cancel(); ok(!$('menu').open, 'which closes the Menu');
+  });
+
   await t('355x640: no text ends with one short word alone on its last line (main screen and every Menu page)', async () => {
     await open(355, 640);
     const D = W.document, rg = D.createRange(), cs = e => W.getComputedStyle(e);
