@@ -168,7 +168,7 @@ function checkLayout(label) {
     ok($('undo').disabled, 'nothing to undo');
   });
 
-  await t('Menu: tabs Play, Look, Stats, Rules, More; arrow keys; levels table; version line at the bottom of More; clock stops', async () => {
+  await t('Menu: tabs Play, Look, Stats, Rules, More; arrow keys; levels table; version line at the bottom of every tab; clock stops', async () => {
     await menu();
     eq(qa('.mtab').map(b => b.textContent).join(), 'Play,Look,Stats,Rules,More', 'tabs');
     const shown = () => qa('.mpanel').filter(p => !p.hidden).map(p => p.id).join();
@@ -181,7 +181,7 @@ function checkLayout(label) {
     ok(/Expert/.test(txt('lvlTable')) && /22\u201328/.test(txt('lvlTable')) && /X-Wing/.test(txt('lvlTable')), 'levels say givens and techniques');
     q('#mt-more').click(); eq(shown(), 'tab-more', 'More');
     const ver = $('ver');
-    ok(q('#tab-more').lastElementChild === ver, 'version line is last in More');
+    ok(q('#menu .sheet').lastElementChild.contains(ver) && !ver.closest('.mpanel'), 'version line is last in the Menu, outside the tabs');
     await sleep(150);
     ok(/^Version/.test(ver.textContent), 'version text: ' + ver.textContent);
     await closeMenu();
@@ -598,6 +598,20 @@ function checkLayout(label) {
     W.__jl.celebrate({ title: 'Solved!', text: '1:00', rc: '#5fe0a8' }); await sleep(20);
     W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await sleep(120); ok($('cel').hidden && !entry(), 'Escape closes it too');
     W.Capacitor = {}; await menu(); ok(!entry(), 'the Android app uses its own back button, no step'); await cancel(); ok(!$('menu').open, 'which closes the Menu');
+  });
+
+  for (const [w, h] of [[280, 653], [375, 812], [844, 390], [768, 1024]]) await t(`Menu ${w}\u00d7${h}: the game\u2019s name and version close every tab, after its content`, async () => {
+    await open(w, h); await menu(); await sleep(150);
+    const sh = q('#menu .sheet'), ver = $('ver'), name = q('#menu .appname');
+    for (const tb of qa('.mtab')) {
+      tb.click(); await sleep(20); sh.scrollTop = sh.scrollHeight; await sleep(20);
+      const at = tb.textContent + ': ', v = rect(ver), n = rect(name), s = rect(sh), p = rect(q('.mpanel:not([hidden])'));
+      ok(v.height > 0 && inside(v, { left: s.left, right: s.right, top: rect(q('.mtabs')).bottom, bottom: Math.min(s.bottom, h) }), at + 'the version is on screen at the end');
+      ok(n.top >= p.bottom && v.top >= n.bottom - 1, at + 'after the content, not over it'); ok(Math.abs(mid(v) - mid(p)) <= 1, at + 'centred');
+      ok(parseFloat(W.getComputedStyle(ver).fontSize) >= 12 && +W.getComputedStyle(ver).opacity === 1, at + 'readable'); ok(/^Version/.test(ver.textContent), at + ver.textContent);
+      ok(W.document.elementFromPoint(mid(v), (v.top + v.bottom) / 2) === ver, at + 'nothing lies over it');
+    }
+    await closeMenu();
   });
 
   await t('355x640: no text ends with one short word alone on its last line (main screen and every Menu page)', async () => {
