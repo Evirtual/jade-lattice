@@ -145,13 +145,21 @@ function setMsg(t, tone = '') {
 }
 // measuring forces a layout, and render() runs on every tap: so the fit is redone only when the text or tone changed,
 // or when force says the box or the fonts did (the ResizeObserver, fonts.ready)
+// Android's text size setting scales the sizes set here too: dr is the size as drawn, whatever that setting is
+function drawAt(el, dr) {
+  el.style.fontSize = dr + 'px';
+  const got = parseFloat(getComputedStyle(el).fontSize);
+  if (Math.abs(got - dr) > 0.01) el.style.fontSize = dr * dr / got + 'px';
+}
 function fitMsg(force) {
   const m = $('msg'), s = m.firstElementChild, k = s.textContent + '|' + m.className;
   if (!force && s._fit === k) return;
   s._fit = k;
   s.style.fontSize = '';
   let px = parseFloat(getComputedStyle(s).fontSize);
-  while (s.scrollWidth > m.clientWidth - 2 && px > 9) s.style.fontSize = (px -= 0.5) + 'px';
+  s.style.maxWidth = 'none';                                // the whole pill as wide as its text wants it, so the text stays inside it
+  while (s.offsetWidth > m.clientWidth - 8 && px > 8) drawAt(s, px -= 0.5);
+  s.style.maxWidth = '';
 }
 // a value shrinks to fit its box instead of being cut off; like fitMsg, measured again only when its text or class changed, or on force
 function fitVal(b, force) {
@@ -160,7 +168,15 @@ function fitVal(b, force) {
   b._fit = k;
   b.style.fontSize = '';
   let px = parseFloat(getComputedStyle(b).fontSize);
-  while (b.scrollWidth > b.clientWidth + 0.5 && px > 9) b.style.fontSize = (px -= 0.5) + 'px';
+  while (b.scrollWidth > b.clientWidth + 0.5 && px > 8) drawAt(b, px -= 0.5);
+}
+const fitAll = force => { for (const b of document.querySelectorAll('#bar small,#bar b,.tool>span')) fitVal(b, force); if (force) fitName(); };
+// the game's name stays clear of the header's buttons, 8px or more each side
+function fitName() {
+  const n = document.querySelector('.brand'), bar = n.parentElement;
+  n.style.fontSize = '';
+  let px = parseFloat(getComputedStyle(n).fontSize);
+  while (n.offsetWidth > bar.clientWidth - 2 * $('menuBtn').offsetWidth - 16 && px > 10) drawAt(n, px -= 0.5);
 }
 function message() {
   const g = G();
@@ -183,7 +199,6 @@ function render() {
   const mi = $('vMist');
   if (S.opts.check) { setText($('lMist'), 'Mistakes'); setText(mi, g ? String(g.mistakes) : '0'); mi.className = g && g.mistakes ? 'bad' : ''; }
   else { setText($('lMist'), 'Mistakes'); setText(mi, 'Check off'); mi.className = 'off'; }
-  for (const b of document.querySelectorAll('#bar b')) fitVal(b);
   const used = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   if (g) for (const v of g.vals) used[v]++;
   document.querySelectorAll('.dig').forEach(b => {
@@ -199,6 +214,7 @@ function render() {
   setText($('notesState'), S.notes ? 'on' : 'off');
   setText($('hintCount'), g ? String(g.hints) : '0');
   $('hint').setAttribute('aria-label', `Hint, ${g ? g.hints : 0} used in this puzzle`);
+  fitAll();
   $('undo').disabled = off || !g.undo.length;
   $('erase').disabled = off;
   $('notes').disabled = off;
@@ -473,6 +489,7 @@ mtabs.forEach((b, i) => {
 function confirmNew(on) {
   $('newGame').hidden = on; $('newConfirm').hidden = !on;
   if (on) $('newAsk').textContent = `Leave this ${L(G().level).name} puzzle? It stays counted as played, not solved, and you can\u2019t come back to it.`;
+  if (on) for (const b of [$('newNo'), $('newYes')]) fitVal(b, true);
 }
 function confirmStats(on) {
   $('statReset').hidden = on; $('statConfirm').hidden = !on;
@@ -580,13 +597,13 @@ addEventListener('keydown', e => {
   if (lk === 'p') { e.preventDefault(); return togglePause(); }
   if (k === 'Escape' && g && g.sel >= 0) { g.sel = -1; save(); render(); }
 });
-new ResizeObserver(() => { fitMsg(true); for (const b of document.querySelectorAll('#bar b')) fitVal(b, true); }).observe($('app'));
+new ResizeObserver(() => { fitMsg(true); fitAll(true); }).observe($('app'));
 
 if (S.g) {
   if (!S.g.done && S.g.counted && !note) note = `Puzzle restored: ${L(S.g.level).name}, ${E.fmtTime(S.g.elapsed)} on the clock`;
   render();
 } else { const why = note; note = ''; newGame(S.level, why); }
-document.fonts?.ready.then(() => { fitMsg(true); for (const b of document.querySelectorAll('#bar b')) fitVal(b, true); });
+document.fonts?.ready.then(() => { fitMsg(true); fitAll(true); });
 
 // ---------- celebration: a full-screen moment for something big, in the style of the slot's big wins ----------
 // celebrate({ title, line, amount, text, sub, art, rc, grad, shadow, coins, sound, quiet }) shows it; a tap closes it once the amount has landed.
@@ -682,13 +699,13 @@ function celNoLone(x) {
   x.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(x).fontSize), k = 0;
   const bad = () => { const r = celRows(x), w = r.reduce((a, b) => a + b, 0); return w > 1 && r.some(n => n < 2); };
-  while (bad() && fs > 9 && k++ < 40) { fs -= .5; x.style.fontSize = fs + 'px'; }
+  while (bad() && fs > 9 && k++ < 40) { drawAt(x, fs -= .5); }
 }
 // the title keeps to one line: smaller if it must
 function celFit(t, min = 16) {
   t.style.fontSize = '';
   let fs = parseFloat(getComputedStyle(t).fontSize), k = 0;
-  while (t.scrollWidth > t.clientWidth + .5 && fs > min && k++ < 80) { fs -= .5; t.style.fontSize = fs + 'px'; }
+  while (t.scrollWidth > t.clientWidth + .5 && fs > min && k++ < 80) { drawAt(t, fs -= .5); }
 }
 const JADE_CEL = { rc: '#5fe0a8', grad: 'linear-gradient(#f2fff8,#a8f5cf 45%,#2fc489 80%,#0d6b47)', shadow: 'drop-shadow(0 4px 0 #053a26) drop-shadow(0 0 24px #5fe0a8aa)' };
 const CEL_FAST = () => fast, CEL_TICK = () => {}, fmt = x => x.toFixed(2);

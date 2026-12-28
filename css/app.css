@@ -111,6 +111,7 @@ button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 .tool{height:clamp(44px,6.4dvh,54px);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   background:var(--side);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);font:600 12px/1 Rubik;white-space:nowrap;transition:transform .1s,background .2s}
 .tool svg{width:21px;height:21px;color:var(--acc)}
+.tool>span{max-width:100%}
 .tool em{font-style:normal;padding:2px 6px;border-radius:6px;background:var(--deep);color:var(--dim);font-weight:700}
 .tool:not(:disabled):hover{background:var(--side2)}
 .tool:not(:disabled):active{transform:translateY(2px)}
@@ -135,7 +136,8 @@ dialog{--pt:max(12px,var(--safe-top));--pb:max(12px,var(--safe-bottom));--ps:max
 dialog::backdrop{background:#000a}   /* its ends: see the end of this file */
 #menu{width:100%}   /* the popup keeps one width, whichever tab is open */
 .sheet{padding:18px 20px 20px;overflow:auto;max-height:calc(100dvh - var(--pt) - var(--pb) - 4px)}
-.sheet h2{margin:0 0 10px;font:400 22px Bungee,sans-serif;color:var(--acc)}
+/* the title stands in the middle of a row with a height of its own, level with the X: Android's text size scales a font and its line height, but not the X's button */
+.sheet h2{display:grid;align-content:center;height:26.4px;margin:0 0 10px;padding-top:.15em;font:400 22px/1 Bungee,sans-serif;color:var(--acc)}
 /* every tab is built from the same few parts: a heading, tiles (numbers), rows (.opt settings, .defs explanations), chips and buttons.
    Text is 14-15px, and nothing in the Menu is under 12px */
 .sheet h3{margin:24px 0 10px;font:400 14px/1.2 Bungee,sans-serif;letter-spacing:.04em;color:var(--acc2)}
@@ -180,7 +182,7 @@ dialog::backdrop{background:#000a}   /* its ends: see the end of this file */
 .side.go{color:var(--deep);background:linear-gradient(var(--acc2),var(--acc));border-color:transparent;font-weight:700}
 .wide{height:48px;padding:0 28px;border-radius:24px;font:400 17px/1 Bungee,sans-serif;color:var(--deep);background:linear-gradient(var(--acc2),var(--acc));box-shadow:0 4px 0 color-mix(in srgb,var(--acc) 40%,#000),0 8px 18px #0006}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sheet .close{float:right;width:40px;height:40px;margin:-6px -8px 0 0;border-radius:10px;font-size:24px;color:var(--acc)}
+.sheet .close{float:right;width:40px;height:40px;margin:-6px -8px 0 0;border-radius:10px;font-size:24px;line-height:1;color:var(--acc)}
 .sheet table{width:100%;border-collapse:collapse;font:500 14px/1.35 Rubik;color:var(--ink);margin:0}
 .sheet th{font:600 12px/1.25 Rubik;vertical-align:bottom;color:var(--dim);text-align:right;padding:4px 5px;border-bottom:1px solid color-mix(in srgb,var(--acc) 30%,transparent);white-space:normal}
 .sheet td{text-align:right;padding:9px 5px;border-bottom:1px solid color-mix(in srgb,var(--acc) 14%,transparent);white-space:nowrap}
@@ -288,7 +290,7 @@ dialog::backdrop{background:linear-gradient(#000 0,#000000aa 72px,#000000aa calc
   #menu{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--rail) calc(100% - 56px),#07110d)}
   #menu .sheet{height:100%;max-height:none;padding-top:0;padding-bottom:calc(48px + var(--bar-bottom))}
   /* the title and the X: a 40px row right at the safe zone, the same place as the main screen's header, so nothing jumps when the Menu opens */
-  #menu .sheet h2{margin:0 0 6px;line-height:40px}#menu .close{margin-top:0}#menu .close:focus-visible{outline-offset:-3px}
+  #menu .sheet h2{height:40px;margin:0 0 6px;padding-top:.1em}#menu .close{margin-top:0}#menu .close:focus-visible{outline-offset:-3px}
   /* scrolled, the tabs stop just under the phone's top bar, and this strip covers what would show through behind the clock */
   #menu .sheet::before{content:"";display:block;position:sticky;top:0;z-index:2;height:var(--bar-top);margin:0 -4px calc(var(--safe-top) - var(--bar-top));background:var(--rail)}
   #menu .mtabs{top:var(--bar-top)}
