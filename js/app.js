@@ -469,14 +469,13 @@ function renderHome() {
   document.querySelectorAll('#dots button').forEach((b, k) => { b.setAttribute('aria-checked', String(k === i)); b.tabIndex = k === i ? 0 : -1; });
   if (home && drawn) { slot(pick); if (ringOf !== S.theme) { ringOf = S.theme; $('ring').innerHTML = Garden.frame(S.theme); } }
   if (lastPick !== pick) {
-    lastPick = pick; $('track').style.transform = `translateX(${-100 * i}%)`;
+    lastPick = pick; $('track').style.setProperty('--at', i * 100 + '%'); $('track').style.transform = `translateX(${-100 * i}%)`;
     clearTimeout(slideT); slideT = setTimeout(settle, fast || RM.matches ? 0 : 440);
   }
 }
 let ringOf = null;
 // only the garden in the window is drawn and moves; the others wait unseen
-function settle() { for (const lv of E.ORDER) slots[lv].hidden = lv !== pick; if (home) { stir(); soon(primed ? 150 : 200); } }
-function showSlots() { for (const lv of E.ORDER) { slots[lv].hidden = false; slot(lv); } stir(); }
+function settle() { for (const lv of E.ORDER) slots[lv].hidden = lv !== pick; if (home) { stir(); soon(150); } }
 function choose(i) {
   const lv = E.ORDER[Math.max(0, Math.min(3, i))];
   if (lv === pick) return;
@@ -488,18 +487,30 @@ function buildHome() {
   document.querySelectorAll('#track .garden').forEach(x => { slots[x.dataset.lv] = x; });
   $('dots').innerHTML = E.ORDER.map(lv => `<button role="radio" data-lv="${lv}" aria-label="${L(lv).name}, ${spoken(lv)}"><i></i></button>`).join('');
 }
-// the page shows its wall, words and buttons first; the garden comes into the window right after, softly
-let drawn = false;
+// The page shows its wall, words and buttons first. What that picture does not need comes right after it: the board (hidden), the Menu's
+// table and js/garden.js with the garden for the window. Whoever is quicker gets the board or the Menu made on the spot
+let made = false, drawn = false;
+function makeBoard() { if (!made) { made = true; buildGrid(); buildStatic(); } }
+const frames = f => requestAnimationFrame(() => requestAnimationFrame(f));
+function afterFirst() {
+  if (afterFirst.done) return;
+  afterFirst.done = true;
+  const js = document.createElement('script'); js.src = 'js/garden.js';
+  js.onload = () => { if (!home) placeScene(); else if (fast) gardenReady(); else frames(gardenReady); };
+  document.head.append(js);
+  setTimeout(makeBoard); $('home').classList.add('set');
+}
 function gardenReady() {
-  if (drawn) return;
+  if (drawn || typeof Garden === 'undefined') return;
   drawn = true;
   if (home) renderHome();
   $('win').classList.add('in'); stir();
+  if (home) soon(150);
 }
 // The gardens that are on screen move; the others have no movement at all. Still while nobody can see it or the game waits (rest)
 const moving = new Map();
 function stir() {
-  const on = fast || RM.matches || !drawn ? [] : home ? E.ORDER.map(lv => slots[lv]).filter(x => !x.hidden && x.firstChild) : $('scene').hidden || filling ? [] : [$('behind')];
+  const on = fast || RM.matches || !drawn ? [] : home ? E.ORDER.map(lv => slots[lv]).filter(x => !x.hidden && x.firstChild) : $('scene').hidden || pieces.length ? [] : [$('behind')];
   for (const [el, m] of moving) if (!on.includes(el) || m.first !== el.firstChild) { [...m.list, ...m.more].forEach(a => a.cancel()); moving.delete(el); }
   const still = document.documentElement.classList.contains('rest'), awake = $('scene').classList.contains('awake');
   for (const el of on) {
@@ -522,9 +533,11 @@ function dragMove(e) {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.on) {
     if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
-    drag.on = true; clearTimeout(slideT); showSlots(); $('track').classList.add('drag'); try { $('homeIn').setPointerCapture(e.pointerId); } catch {}
+    drag.on = true; clearTimeout(slideT); $('track').classList.add('drag'); try { $('homeIn').setPointerCapture(e.pointerId); } catch {}
   }
   const w = $('views').clientWidth, i = E.ORDER.indexOf(pick), end = (i === 0 && dx > 0) || (i === 3 && dx < 0);
+  const next = E.ORDER[i - Math.sign(dx)];              // only the view that comes in is needed
+  if (next && slots[next].hidden) { slots[next].hidden = false; slot(next); stir(); }
   drag.dx = dx; $('track').style.transform = `translateX(${-i * w + Math.max(-w, Math.min(w, end ? dx * .25 : dx))}px)`;
 }
 function dragEnd(e) {
@@ -550,7 +563,7 @@ function play() {
   }
   leaveHome(); newGame(lv);
 }
-function leaveHome() { home = false; $('app').inert = false; $('home').classList.remove('over'); $('home').hidden = true; $('app').hidden = false; syncBack(); }
+function leaveHome() { noFaint(); makeBoard(); steps = steps.filter(f => f.side); coverUp(false); home = false; $('home').hidden = true; $('app').hidden = false; syncBack(); }
 function goHome() {
   syncClock();
   if (runFrom != null) { G().elapsed += performance.now() - runFrom; runFrom = null; }
@@ -574,59 +587,83 @@ function placeScene() {
   const on = !home && S.opts.garden;
   $('scene').hidden = !on;
   statusBar(menuOpen() ? menuTop() : topColour());
-  if (on) { gardenReady(); measure(); drawScene(S.level); }
+  if (on) { gardenReady(); if (drawn) { measure(); drawScene(S.level); } }
   stir();
 }
 function measure() {
   const r = q => document.querySelector(q).getBoundingClientRect(), b = r('#board'), w = innerWidth, h = innerHeight, side = r('#keys').right < b.left + 1;
   room = { w, h, g: { barBottom: Math.round(r('#bar').bottom), boardTop: Math.round(b.top), boardBottom: Math.round(b.bottom), keysTop: Math.round(r('#keys').top), left: Math.round(Math.min(b.left, r('#bar').left)), right: Math.round(b.right), side } };
 }
-function drawScene(level, then) {
+function drawScene(level) {
   const { w, h, g } = room, key = [S.theme, level, w, h, ...Object.values(g)].join();
-  if (key === sceneKey) return then?.();
-  sceneKey = key; fill(Garden.view(S.theme, level, Garden.behind(w, h, g, S.theme)), then);
+  if (key !== sceneKey) {
+    sceneKey = key; const el = $('behind'), html = Garden.view(S.theme, level, Garden.behind(w, h, g, S.theme));
+    if (primed || fast) { pieces = []; el.innerHTML = html; }
+    else { pieces = inPieces(html); el.replaceChildren(); }
+  }
+  if (pieces.length && !home) pour();
 }
 // The first time a browser draws the board and its garden it stops for a moment. So while the main screen waits they are drawn once
-// underneath it, unseen and piece by piece; the board's fonts are fetched then too. Whoever is quicker with Play gets the board at once
-// and the rest of the pieces right after. Later only the gardens of the other levels are made ahead.
-let ahead = 0, primed = false, filling = 0;
-const frames = f => requestAnimationFrame(() => requestAnimationFrame(f));
-function fill(html, then) {
-  const el = $('behind'), id = ++fills;
-  if (primed || fast) { filling = 0; el.innerHTML = html; then?.(); return; }
-  const t = document.createElement('template'), parts = []; t.innerHTML = html; filling = id; el.replaceChildren();
-  for (const x of [...t.content.children]) { const last = parts.at(-1), big = x.matches('.still'); if (!last || big || last.big || last.length > 5) { const p = [x]; p.big = big; parts.push(p); } else last.push(x); }
-  const next = () => {
-    if (id !== filling) return;
-    if (parts.length) { el.append(...parts.shift()); return frames(next); }
-    filling = 0; primed = true; stir(); then?.();
-  };
+// underneath it, unseen, one small step at a time (steps), with nothing done while a finger is on the screen or was just now; the board's
+// fonts are fetched then too. Whoever is quicker with Play gets the board at once and the garden's pieces right after
+let ahead = 0, primed = false, pieces = [], pouring = false;
+function inPieces(html) {
+  const t = document.createElement('template'), out = []; t.innerHTML = html;
+  for (const x of [...t.content.children]) { const last = out.at(-1), big = x.matches('.still'); if (!last || big || last.big || last.length > 5) { const p = [x]; p.big = big; out.push(p); } else last.push(x); }
+  return out;
+}
+function piece() { $('behind').append(...pieces.shift()); if (!pieces.length) { primed = true; stir(); } }
+function pour() {
+  if (fast) { while (pieces.length) piece(); return; }
+  if (pouring) return;
+  pouring = true;
+  const next = () => { if (pieces.length) { piece(); frames(next); } else pouring = false; };
   frames(next);
 }
-let fills = 0;
+let held = false, touched = -1e9;
+for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'keydown']) addEventListener(t, () => { held = t === 'pointerdown'; touched = performance.now(); if (home) noFaint(); }, { capture: true, passive: true });
+// the board under the main screen: in its place, but out of sight and out of reach
+function coverUp(on) {
+  const app = $('app');
+  $('home').classList.toggle('over', on); app.classList.toggle('prep', on); app.inert = on;
+  if (on) app.hidden = false;
+  else { $('shine').classList.remove('on'); if (home) $('scene').classList.remove('awake'); for (const x of app.querySelectorAll('.seen')) x.classList.remove('seen'); }
+}
+function noFaint() { for (const x of document.querySelectorAll('#track .faint')) { x.classList.remove('faint'); x.hidden = x.dataset.lv !== pick; } }
+const see = (...x) => () => x.forEach(e => e.classList.add('seen'));
+let steps = [
+  makeBoard, () => coverUp(true),
+  () => see(...document.querySelectorAll('#app .top,#bar'))(), () => see($('board'))(),
+  ...[0, 3, 6].map(k => () => see(...[...document.querySelectorAll('#grid .box')].slice(k, k + 3))()),
+  () => see($('tools'))(), () => see($('pad'))(), () => see($('keys'))(),
+  () => { if (S.opts.garden) { measure(); $('scene').hidden = false; drawScene(pick); } },   // and then its pieces
+  () => $('shine').classList.add('on'), () => {},                                           // the light of a win, and the brighter garden
+  () => { $('shine').classList.remove('on'); if (S.opts.garden) $('scene').classList.add('awake'); },
+  () => { coverUp(false); $('app').hidden = $('scene').hidden = true; },
+  // the other views, each drawn once in the window but too faint to see (a view beside it isn't drawn at all): the first swipe finds them ready
+  ...E.ORDER.flatMap(lv => [() => slot(lv), () => { if (lv !== pick) { slots[lv].classList.add('faint'); slots[lv].hidden = false; } }, () => {}, noFaint].map(f => Object.assign(f, { side: true }))),
+];
 const idle = window.requestIdleCallback || (f => setTimeout(f, 50));
 function soon(ms) { clearTimeout(ahead); ahead = setTimeout(() => idle(getReady), ms); }
 function getReady() {
-  if (!home || fast) return;
-  if (drag || menuOpen() || document.hidden || !$('homeAsk').hidden) return soon(500);
-  if (primed) {
-    const d = Math.round($('views').clientWidth), lv = E.ORDER.find(x => slots[x]._key !== d + S.theme);
-    if (d && lv) { slot(lv); return soon(60); }
-    if (S.opts.garden && room && room.w === innerWidth && room.h === innerHeight) drawScene(pick);
-    return;
+  if (!home || fast || !drawn) return;
+  if (held || performance.now() - touched < 600 || drag || menuOpen() || document.hidden || !$('homeAsk').hidden) return soon(300);
+  const waiting = $('home').classList.contains('over');
+  if (steps.length || (waiting && pieces.length)) {
+    if (waiting && pieces.length) piece(); else steps.shift()();
+    return frames(() => soon(0));
   }
-  const app = $('app'), under = on => { $('home').classList.toggle('over', on); app.inert = on; };
-  under(true); app.hidden = false;
-  const away = () => setTimeout(() => { under(false); if (home) { app.hidden = $('scene').hidden = true; soon(100); } }, 120);
-  if (!S.opts.garden) { primed = true; return away(); }
-  frames(() => { if (!home) return; measure(); $('scene').hidden = false; drawScene(pick, away); });
+  // later only what another size or look needs, and the garden of the level in the window
+  const d = Math.round($('views').clientWidth), lv = E.ORDER.find(x => slots[x]._key !== d + S.theme);
+  if (d && lv) { slot(lv); return soon(60); }
+  if (primed && S.opts.garden && room && room.w === innerWidth && room.h === innerHeight) drawScene(pick);
 }
 // nothing moves while nobody can see it, or while the game waits
 function rest() { document.documentElement.classList.toggle('rest', menuOpen() || document.hidden || paused); stir(); }
 // the colour at the very top of what is on screen
 function topColour() {
   if (home) return cssVar('--wall0');
-  if (!S.opts.garden) return THEME_BG[S.theme];
+  if (!S.opts.garden || !drawn) return THEME_BG[S.theme];
   const wide = matchMedia('(orientation:landscape)').matches, v = cssVar('--veil'), a = wide ? .45 : .8, all = parseFloat(cssVar('--dim-by')) / 100;
   return Garden.mixed(Garden.mixed(Garden.top(S.theme, S.level), v, all), v, a);
 }
@@ -715,8 +752,6 @@ MENU_FULL.addEventListener('change', () => { if ($('menu').open) statusBar(menuT
 function statusBar(c) { document.querySelector('meta[name=theme-color]').content = c; }
 
 // ---------- wiring ----------
-buildGrid();
-buildStatic();
 buildHome();
 applyTheme();
 $('grid').addEventListener('pointerdown', e => { const c = e.target.closest('.cell'); if (c) { e.preventDefault(); select(+c.dataset.i); } });
@@ -742,7 +777,7 @@ $('next').onclick = () => choose(E.ORDER.indexOf(pick) + 1);
 $('dots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(E.ORDER.indexOf(b.dataset.lv)); });
 $('homeIn').addEventListener('pointerdown', dragStart);
 for (const [t, f] of [['pointermove', dragMove], ['pointerup', dragEnd], ['pointercancel', dragEnd]]) $('homeIn').addEventListener(t, f);
-function openMenu() { confirmStats(false); openTab = 'play'; showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); rest(); syncBack(); }
+function openMenu() { makeBoard(); confirmStats(false); openTab = 'play'; showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); rest(); syncBack(); }
 $('menuBtn').onclick = $('homeMenu').onclick = openMenu;
 $('toHome').onclick = () => { shutMenu(); goHome(); };
 // after the Menu: the status bar back to the top of the page, the clock on. Run at once by the Menu's own buttons, and by the close event for Escape
@@ -830,12 +865,12 @@ matchMedia('(orientation:landscape)').addEventListener('change', () => { if (!me
 
 $('home').hidden = false;
 renderHome(); settle();
-requestAnimationFrame(() => setTimeout(gardenReady));
+frames(() => setTimeout(afterFirst)); setTimeout(afterFirst, 1500);   // a page opened out of sight gets no frames
 document.fonts?.ready.then(() => { fitMsg(true); fitAll(true); });
 
 syncBack();                                                 // a reload with the Menu open leaves an entry behind
 if (TEST) window.__jl = {
-  get S() { return S; }, get busy() { return busy; }, get home() { return home; }, get pick() { return pick; }, E, save, choose, goHome,
+  get S() { return S; }, get busy() { return busy; }, get home() { return home; }, get ready() { return drawn && made; }, get pick() { return pick; }, E, save, choose, goHome,
   // fast: no motion and no waiting, so a test never waits on the clock
   set fast(v) { fast = v; document.documentElement.classList.toggle('fast', !!v); stir(); },
   sol() { return SOL.slice(); },

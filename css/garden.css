@@ -29,6 +29,7 @@
 #home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:var(--wall);
   padding:var(--safe-top) max(10px,var(--safe-side)) max(14px,var(--safe-bottom));touch-action:pan-y;overflow:hidden}
 #home[hidden],#app[hidden]{display:none}
+#app.prep{visibility:hidden}#app.prep .seen{visibility:visible}#app.prep .box:not(.seen){visibility:hidden}
 #home.over{z-index:50}   /* the board is being drawn underneath, unseen (getReady in js/app.js) */
 #home .top{width:100%;max-width:580px}
 #homeIn{flex:1;width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -44,7 +45,7 @@
 #track{position:absolute;inset:0;transition:transform .42s cubic-bezier(.25,.8,.3,1)}
 #track.drag,.fast #track,.fast #win>*{transition:none}
 #track .garden{position:absolute;top:0;width:100%;height:100%}
-#track .garden[hidden]{display:none}
+#track .garden[hidden]{display:none}#track .faint{left:var(--at)!important;opacity:.01;pointer-events:none}
 #win .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .step{width:44px;height:44px;border-radius:50%;display:none;place-items:center;color:var(--acc);background:var(--solid);border:1px solid color-mix(in srgb,var(--acc) 45%,transparent)}
 .step svg{width:22px;height:22px}
@@ -58,6 +59,7 @@
 #dots [aria-checked=true] i{width:26px;background:var(--gold)}
 #homeGo{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
 .gold{display:flex;gap:9px;align-items:center;justify-content:center;min-width:min(220px,100%);max-width:100%;min-height:54px;padding:8px 26px;border-radius:30px;font:400 18px/1.1 Bungee,sans-serif;color:#3a2508;background:linear-gradient(#ffe39a,#f5c451);box-shadow:0 5px 0 #a8761c,0 12px 20px #0005;transition:transform .1s}
+#home:not(.set) .gold{background:#fad475;box-shadow:0 5px 0 #a8761c}   /* the first picture: shading and a soft shadow are slow to draw the first time, and come right after it */
 .gold svg{flex:none;width:18px;height:18px}
 .gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12px #0005}
 .line{min-height:44px;padding:6px 20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);font:600 15px/1.2 Rubik,sans-serif;color:var(--tint)}

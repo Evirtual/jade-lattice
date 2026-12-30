@@ -46,6 +46,7 @@ async function open(w, h, saved = fresh(), seed = SEED, stay = false) {
   W.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
   await W.document.fonts.ready;
   W.__jl.fast = true;
+  for (let k = 0; k < 300 && !W.__jl.ready; k++) await sleep(10);   // the board and the garden come right after the first picture
   if (!stay) $('play').click();
   await idle();
 }
@@ -168,7 +169,7 @@ function checkLayout(label) {
   await t('first visit: the main screen comes first and no puzzle is made; Play makes one, and an unchecked game says so', async () => {
     ok(!$('home').hidden && $('app').hidden, 'the main screen'); eq(JSON.stringify(S().games), '{}', 'no puzzle yet'); eq(txt('homeLv'), 'Easy', 'opens on Easy'); eq(txt('homeLine'), '36 to 40 numbers to start', 'what the level is');
     await sleep(60); ok($('win').classList.contains('in') && q('#track .garden:not([hidden]) svg') && q('#ring svg'), 'the garden is in the window');
-    { W.__jl.fast = false; W.__jl.choose(1); W.__jl.choose(0); let seen = false; for (let k = 0; k < 60 && !seen; k++) { await sleep(50); seen = !$('app').hidden; if (seen) ok($('home').classList.contains('over') && $('app').inert && !$('home').hidden && W.__jl.home, 'the board is drawn ahead underneath, out of reach'); } ok(seen, 'drawn ahead'); await sleep(500); ok($('app').hidden && $('scene').hidden && !$('home').classList.contains('over') && !$('app').inert, 'and put away'); eq(JSON.stringify(S().games), '{}', 'still no puzzle'); W.__jl.fast = true; }
+    { W.__jl.fast = false; W.__jl.choose(1); W.__jl.choose(0); let seen = false; for (let k = 0; k < 100 && !seen; k++) { await sleep(30); seen = !$('app').hidden; if (seen) ok($('home').classList.contains('over') && $('app').inert && !$('home').hidden && W.__jl.home, 'the board is drawn ahead underneath, out of reach'); } ok(seen, 'drawn ahead'); for (let k = 0; k < 80 && !$('app').hidden; k++) await sleep(50); ok($('app').hidden && $('scene').hidden && !$('home').classList.contains('over') && !$('app').inert, 'and put away'); eq(JSON.stringify(S().games), '{}', 'still no puzzle'); W.__jl.fast = true; }
     eq(txt('play'), 'Play', 'the button'); eq(W.getComputedStyle($('homeNew')).visibility, 'hidden', 'nothing started: no second button');
     $('play').click(); await idle();
     ok(G(), 'a puzzle'); eq(G().level, 'easy', 'level'); eq(G().seed, SEED, 'seed');
