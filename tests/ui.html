@@ -167,6 +167,8 @@ function checkLayout(label) {
 
   await t('first visit: the main screen comes first and no puzzle is made; Play makes one, and an unchecked game says so', async () => {
     ok(!$('home').hidden && $('app').hidden, 'the main screen'); eq(JSON.stringify(S().games), '{}', 'no puzzle yet'); eq(txt('homeLv'), 'Easy', 'opens on Easy'); eq(txt('homeLine'), '36 to 40 numbers to start', 'what the level is');
+    await sleep(60); ok($('win').classList.contains('in') && q('#track .garden:not([hidden]) svg') && q('#ring svg'), 'the garden is in the window');
+    { W.__jl.fast = false; W.__jl.choose(1); W.__jl.choose(0); let seen = false; for (let k = 0; k < 60 && !seen; k++) { await sleep(50); seen = !$('app').hidden; if (seen) ok($('home').classList.contains('over') && $('app').inert && !$('home').hidden && W.__jl.home, 'the board is drawn ahead underneath, out of reach'); } ok(seen, 'drawn ahead'); await sleep(500); ok($('app').hidden && $('scene').hidden && !$('home').classList.contains('over') && !$('app').inert, 'and put away'); eq(JSON.stringify(S().games), '{}', 'still no puzzle'); W.__jl.fast = true; }
     eq(txt('play'), 'Play', 'the button'); eq(W.getComputedStyle($('homeNew')).visibility, 'hidden', 'nothing started: no second button');
     $('play').click(); await idle();
     ok(G(), 'a puzzle'); eq(G().level, 'easy', 'level'); eq(G().seed, SEED, 'seed');
@@ -282,7 +284,7 @@ function checkLayout(label) {
     await tap(i); await click('hint');
     eq(G().vals[i], sol()[i], 'correct digit'); ok(cell(i).classList.contains('hinted'), 'marked as hinted');
     eq(G().hints, 1, 'counted'); eq(txt('hintCount'), '1', 'shown on the button'); eq(S().stats.easy.hints, 1, 'in the stats');
-    ok(/^\d in row \d, column \d$/.test(txt('msg')), txt('msg'));
+    ok(/^\d in row \d, column \d$/.test(txt('msg')), txt('msg')); ok(W.getComputedStyle($('hintCount')).display !== 'inline', 'its number can grow for a moment');
     await click('undo'); eq(G().vals[i], 0, 'undone'); eq(G().hints, 1, 'count stays'); eq(txt('msg'), 'Hint undone, still counted', 'says so');
     ok(!cell(i).classList.contains('hinted'), 'mark gone');
     await key('Escape'); eq(G().sel, -1, 'nothing picked');
@@ -427,8 +429,8 @@ function checkLayout(label) {
     eq(seen.size, 12, 'twelve different gardens');
     const solid = c => { const m = c.match(/[\d.]+/g); return m.length < 4 || +m[3] === 1; };
     await menu('look'); eq($('optGarden').getAttribute('aria-checked'), 'true', 'on'); const moving = () => W.document.getAnimations().filter(a => a.effect.target.closest?.('.garden') && a.playState === 'running').length;
-    W.document.documentElement.classList.remove('fast'); await sleep(40); eq(moving(), 0, 'still while the Menu is open'); $('menuClose').click(); await sleep(60); if (!W.matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) ok(moving() > 5, 'moves again: ' + moving()); $('pauseBtn').click(); await sleep(40); eq(moving(), 0, 'still while paused'); $('resume').click();
-    W.document.documentElement.classList.add('fast');
+    W.__jl.fast = false; await sleep(40); eq(moving(), 0, 'still while the Menu is open'); $('menuClose').click(); await sleep(60); if (!W.matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) ok(moving() > 5, 'moves again: ' + moving()); $('pauseBtn').click(); await sleep(40); eq(moving(), 0, 'still while paused'); $('resume').click();
+    W.__jl.fast = true; await sleep(20); eq(moving(), 0, 'and not at all in a test'); 
     for (const e of [...qa('#app .icon,.tool,.cell'), $('bar')]) ok(solid(W.getComputedStyle(e).backgroundColor) && +W.getComputedStyle(e).opacity === 1, (e.id || e.className) + ' has a solid ground');
     await menu('look'); $('optGarden').click(); await closeMenu(); ok($('scene').hidden, 'off'); await open(412, 915, null); ok($('scene').hidden && !S().opts.garden, 'and remembered');
   });

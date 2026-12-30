@@ -4,14 +4,9 @@
 .garden .mv{position:absolute;display:block;overflow:visible;pointer-events:none}
 .garden .g-tree{transform-origin:50% 100%}
 .garden .fill{position:absolute;left:0;right:0;bottom:0}
-.garden .g-wv.set{animation:none}   /* behind the board: nobody sees it */
+.garden .g-fall{opacity:0}.garden .g-gl{opacity:.6}.garden .g-tw,.garden .g-fly{opacity:.55}   /* while nothing moves: no leaf hangs in the air */
 .garden .more{display:none}
 .garden .glow{position:absolute;display:none;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--g) 55%,transparent),transparent)}
-/* still while nobody can see it: the Menu is open, the game is paused or the page is hidden (js/app.js sets the class) */
-.rest .garden .mv{animation-play-state:paused!important}
-/* reduced motion: nothing moves, and nothing hangs in the air on its way down */
-@media (prefers-reduced-motion:reduce){.garden .mv{animation:none!important}.garden .g-fall{display:none!important}.garden .g-gl{opacity:.6}}
-.fast .garden .g-fall{display:none!important}
 
 /* behind the board */
 #scene{position:fixed;inset:0;background:var(--bg)}
@@ -34,6 +29,7 @@
 #home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:var(--wall);
   padding:var(--safe-top) max(10px,var(--safe-side)) max(14px,var(--safe-bottom));touch-action:pan-y;overflow:hidden}
 #home[hidden],#app[hidden]{display:none}
+#home.over{z-index:50}   /* the board is being drawn underneath, unseen (getReady in js/app.js) */
 #home .top{width:100%;max-width:580px}
 #homeIn{flex:1;width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #home h2{margin:clamp(4px,2dvh,22px) 0 0;font:400 clamp(17px,6vw,25px)/1.1 Bungee,sans-serif;color:var(--gold2)}
@@ -43,9 +39,10 @@
 #win::before{content:"";position:absolute;inset:3.5% 2% .5%;border-radius:50%;background:#000;opacity:.34;transform:translateY(2%)}
 [data-theme=paper] #win::before{background:#6b5233;opacity:.3}
 #win:active{cursor:grabbing}
+#win>*{opacity:0;transition:opacity .25s}#win.in>*{opacity:1}
 #views{position:absolute;inset:8.33%;border-radius:50%;overflow:hidden;contain:strict;background:var(--wall0)}
 #track{position:absolute;inset:0;transition:transform .42s cubic-bezier(.25,.8,.3,1)}
-#track.drag,.fast #track{transition:none}
+#track.drag,.fast #track,.fast #win>*{transition:none}
 #track .garden{position:absolute;top:0;width:100%;height:100%}
 #track .garden[hidden]{display:none}
 #win .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -57,10 +54,10 @@
 #dots{display:flex}
 #steps{display:flex;align-items:center;gap:8px;margin:clamp(4px,1.5dvh,14px) 0 clamp(6px,1.7dvh,16px)}
 #dots button{width:32px;height:40px;display:grid;place-items:center;border-radius:12px}
-#dots i{width:9px;height:9px;border-radius:9px;background:color-mix(in srgb,var(--ink) 32%,transparent);transition:width .25s,background .25s}
+#dots i{width:9px;height:9px;border-radius:9px;background:color-mix(in srgb,var(--ink) 32%,transparent);transition:background .25s}
 #dots [aria-checked=true] i{width:26px;background:var(--gold)}
 #homeGo{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
-.gold{display:flex;gap:9px;align-items:center;justify-content:center;min-width:min(220px,100%);max-width:100%;min-height:54px;padding:8px 26px;border-radius:30px;font:400 18px/1.1 Bungee,sans-serif;color:#3a2508;background:linear-gradient(#ffe39a,#f5c451);box-shadow:0 5px 0 #a8761c,0 12px 20px #0005;transition:transform .1s,box-shadow .1s}
+.gold{display:flex;gap:9px;align-items:center;justify-content:center;min-width:min(220px,100%);max-width:100%;min-height:54px;padding:8px 26px;border-radius:30px;font:400 18px/1.1 Bungee,sans-serif;color:#3a2508;background:linear-gradient(#ffe39a,#f5c451);box-shadow:0 5px 0 #a8761c,0 12px 20px #0005;transition:transform .1s}
 .gold svg{flex:none;width:18px;height:18px}
 .gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12px #0005}
 .line{min-height:44px;padding:6px 20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);font:600 15px/1.2 Rubik,sans-serif;color:var(--tint)}
@@ -83,4 +80,4 @@
 @media (orientation:landscape) and (max-height:360px){#homeGo{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}#homeNew.none{display:none}.gold{min-width:0;padding:6px 20px;font-size:16px}.line{padding:6px 14px}}
 @media (max-height:560px) and (orientation:portrait){#homeGo{gap:9px}.gold{min-height:46px}.line{min-height:40px}#dots button{height:32px}#homeSay{margin-top:3px}}
 @media (min-width:900px) and (min-height:1000px) and (max-aspect-ratio:4/3){#winBox{flex-basis:520px}#win{width:min(88cqw,100cqh,500px)}#home h2{font-size:32px}#homeLv{font-size:42px}#homeLine,#homeSay{font-size:19px}}
-@media (prefers-reduced-motion:reduce){#track,#dots i,#homeAsk .card,#veil,#scene.awake .glow,.gold{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){#win>*,#track,#dots i,#homeAsk .card,#veil,#scene.awake .glow,.gold{transition:none!important;animation:none!important}}

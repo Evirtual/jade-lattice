@@ -1,8 +1,8 @@
 // Jade Lattice: the gardens. Each look has its own (Jade: a pond with bamboo, Ink: washed mountains with a plum tree, Paper: cut and layered paper),
 // and each level its own hour (day, sunset, full moon, thin moon with fireflies).
 // Garden.view(look, level, box) returns the HTML of one view, drawn for the place it is shown in: one still picture, and a few small parts that move.
-// What moves changes 30 times a second, everything at the same moments, and only by transform and opacity: any more often costs a phone's battery
-// and can't be seen in movement this slow. app.css pauses it all while nobody sees it, and stops it with reduced motion.
+// What moves changes 10 to 30 times a second, everything at the same moments, and only by transform and opacity: any more often costs a phone's
+// battery and can't be seen in movement this slow. app.js (stir) starts it, pauses it while nobody sees it, and leaves it out with reduced motion.
 const Garden = (() => {
   const f1 = n => +n.toFixed(1);
   const seeded = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -59,7 +59,7 @@ const Garden = (() => {
   function view(look, level, b) {
     const c = C[look][level], night = NIGHT(level), id = 'g' + (++uid), { w: W, h: H, hz, u, sx } = b, r = seeded(77 + W), far = [], mv = [];
     const R = (level === 'medium' ? 24 : 18) * u, sy = level === 'medium' ? Math.min(b.sy + 16 * u, hz - 30 * u) : b.sy;
-    const put = (cls, x, y, w, h, vb, s, k, more = '') => (/g-(tw|cloud)/.test(cls) ? far : mv).push(`<svg class="mv ${cls}" style="left:${f1(x)}px;top:${f1(y)}px;width:${f1(w)}px;height:${f1(h)}px;animation-delay:${-Math.round(k * 240) / 30}s;${more}" viewBox="${vb}">${s}</svg>`);
+    const put = (cls, x, y, w, h, vb, s, k, more = '') => (/g-(tw|cloud)/.test(cls) ? far : mv).push(`<svg class="mv ${cls}" style="left:${f1(x)}px;top:${f1(y)}px;width:${f1(w)}px;height:${f1(h)}px;${/^d/.test(more) ? '' : more}" data-d="${Math.round(k * 40) / 5}" ${/^d/.test(more) ? more : ''} viewBox="${vb}">${s}</svg>`);
     let s = `<defs><linearGradient id="${id}s" x2="0" y2="1"><stop stop-color="${c.s[0]}"/><stop offset="1" stop-color="${c.s[1]}"/></linearGradient><linearGradient id="${id}w" x2="0" y2="1"><stop stop-color="${c.w[0]}"/><stop offset="1" stop-color="${c.w[1]}"/></linearGradient><radialGradient id="${id}g"><stop stop-color="${look === 'ink' && !night ? '#ffffff' : c.sun}" stop-opacity=".6"/><stop offset="1" stop-color="${c.sun}" stop-opacity="0"/></radialGradient>`;
     if (look === 'ink') for (let i = 0; i < 3; i++) s += `<linearGradient id="${id}h${i}" x2="0" y2="1"><stop stop-color="${c.h[i]}"/><stop offset="${i === 2 ? .8 : .62}" stop-color="${c.h[i]}" stop-opacity="${i === 2 ? .9 : .55}"/><stop offset="1" stop-color="${mixed(c.h[i], c.s[1], .5)}" stop-opacity="${i === 2 ? .8 : .1}"/></linearGradient>`;
     s += `</defs><rect width="${W}" height="${f1(hz + 2)}" fill="url(#${id}s)"/>`;
@@ -70,7 +70,7 @@ const Garden = (() => {
       s += `<g fill="${look === 'paper' ? '#fff6d8' : '#ffffff'}">`;
       for (let i = 0; i < n; i++) { const x = r() * W, y = r() * skyTo, q = look === 'paper' ? 1 + r() * 1.3 : .5 + r() * .9; if (Math.hypot(x - sx, y - sy) < R + 10 * u) continue; s += look === 'paper' ? `<path d="M${f1(x)} ${f1(y - q * 1.7)}l${f1(q * .5)} ${f1(q * 1.2)} ${f1(q * 1.2)} ${f1(q * .5)}-${f1(q * 1.2)} ${f1(q * .5)}-${f1(q * .5)} ${f1(q * 1.2)}-${f1(q * .5)}-${f1(q * 1.2)}-${f1(q * 1.2)}-${f1(q * .5)} ${f1(q * 1.2)}-${f1(q * .5)}z"/>` : `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(q)}" opacity="${f1(.35 + r() * .6)}"/>`; }
       s += '</g>';
-      for (let i = 0; i < 6; i++) { const x = r() * W * .92, y = (b.top < skyTo - 20 * u ? b.top : 6) + r() * (skyTo - 10 * u - (b.top < skyTo - 20 * u ? b.top : 6)); if (Math.hypot(x - sx, y - sy) > R + 14 * u) put('g-tw', x, y, 7 * u, 7 * u, '0 0 14 14', `<path d="M7 0l1.3 5.7L14 7 8.3 8.3 7 14 5.7 8.3 0 7l5.7-1.3z" fill="#fff"/>`, r() * 2); }
+      for (let i = 0; i < 4; i++) { const x = r() * W * .92, y = (b.top < skyTo - 20 * u ? b.top : 6) + r() * (skyTo - 10 * u - (b.top < skyTo - 20 * u ? b.top : 6)); if (Math.hypot(x - sx, y - sy) > R + 14 * u) put('g-tw', x, y, 7 * u, 7 * u, '0 0 14 14', `<path d="M7 0l1.3 5.7L14 7 8.3 8.3 7 14 5.7 8.3 0 7l5.7-1.3z" fill="#fff"/>`, r() * 2); }
     }
     // the sun or the moon: low at sunset, half behind the hills
     if (look === 'paper') s += `<circle cx="${f1(sx + 1.5)}" cy="${f1(sy + 2.5)}" r="${f1(R + 7 * u)}" fill="#000" opacity=".12"/><circle cx="${f1(sx)}" cy="${f1(sy)}" r="${f1(R + 7 * u)}" fill="${mixed(c.sun, c.s[1], .55)}"/>`;
@@ -104,7 +104,7 @@ const Garden = (() => {
     if (look === 'paper') for (let i = 0; i < b.waves; i++) {
       const y = hz + (16 + i * 30) * u, L = W + 60; if (y > H - 20) break;
       const col = mixed(c.w[0], c.w[1], .12 + .88 * Math.sqrt((i + 1) / b.waves)); let d = 'M0 12'; for (let x = 0; x < L; x += 30) d += 'q15-13 30 0'; d += `V64H0z`;
-      const under = b.hide && y > b.hide[0] && y + 30 * u < b.hide[1];
+      const under = i % 2 || b.hide && y > b.hide[0] && y + 30 * u < b.hide[1];   // every other sheet lies still; so does what the board covers
       put('g-wv' + (under ? ' set' : ''), -30, y, L, 64, `0 0 ${L} 64`, `<path d="${d}" fill="#000" opacity=".1" transform="translate(0 -2)"/><path d="${d}" fill="${col}"/><path d="${d.slice(0, d.indexOf('V'))}" fill="none" stroke="#fff" stroke-opacity=".3"/>`, i * .37);
       if (i === b.waves - 1 || y + 30 * u > H - 20) mv.push(`<div class="fill" style="top:${f1(y + 60)}px;background:${col}"></div>`);
     }
@@ -143,6 +143,7 @@ const Garden = (() => {
     // on the water: lily leaves; in Ink stones with reeds
     for (const [i, [x, y, fw]] of b.pads.entries()) {
       if (look === 'ink' && !fw) s += `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(u)})"><path d="M-17 5Q-16-5-6-6 2-11 9-5 17-3 18 5 0 9-17 5z" fill="${c.h[2]}"/><path d="M-10-4Q-4-9 2-7" stroke="${c.glint}" stroke-opacity=".3" stroke-width="1.2" fill="none"/></g>`;
+      else if (!fw) s += `<g transform="translate(${f1(x - 20 * u)} ${f1(y - 16 * u)}) scale(${f1(u)})">${look === 'paper' ? '<ellipse cx="21" cy="19" rx="19" ry="5.5" fill="#000" opacity=".14"/>' : ''}${lily(c, 0)}</g>`;   // only the flowers rock
       else put('g-bob', x - 20 * u, y - 16 * u, 40 * u, 24 * u, '0 0 40 24', (look === 'paper' ? '<ellipse cx="21" cy="19" rx="19" ry="5.5" fill="#000" opacity=".14"/>' : '') + lily(c, fw), r() * 2);
     }
     // Ink: bands of mist drift along the foot of the mountains
@@ -150,7 +151,7 @@ const Garden = (() => {
     // leaves or petals come down from the plant and are gone where they meet the water; more of them after a win
     if (level !== 'expert') for (let i = 0; i < b.fall + 5; i++) {
       const drop = b.land - b.from[1], x = b.from[0] + (r() - .5) * b.from[2];
-      put('g-fall' + (b.quick ? ' quick' : '') + (i >= b.fall ? ' more' : ''), x, b.from[1], 15 * u * .8, 10 * u * .8, '0 0 16 10', LEAF[look](c), (i + r() * .6) / (b.fall + 5) * (b.quick ? .9 : 2), `--dx:${f1(-(.1 + r() * .32) * Math.min(W, 420))}px;--dy:${f1(drop + r() * 16)}px;`);
+      put('g-fall' + (b.quick ? ' quick' : '') + (i >= b.fall ? ' more' : ''), x, b.from[1], 15 * u * .8, 10 * u * .8, '0 0 16 10', LEAF[look](c), (i + r() * .6) / (b.fall + 5) * (b.quick ? .9 : 2), `data-x="${f1(-(.1 + r() * .32) * Math.min(W, 420))}" data-y="${f1(drop + r() * 16)}"`);
     }
     // fireflies, each on its own small round (19 px to a side, 12 up and down), never in front of the house: there one looks like a stain
     if (level === 'expert') for (let i = 0; i < b.nf + 8; i++) {
@@ -179,7 +180,7 @@ const Garden = (() => {
   // the round window: always the same picture, d wide
   const round = (d, look) => { const k = d / 300, ink = look === 'ink', paper = look === 'paper'; return { quick: true, room: 999, w: d, h: d, u: k * 1.05, hz: 180 * k, top: 30 * k, px: 112 * k, py: 190 * k, hs: k * 1.2, sx: (ink ? 176 : paper ? 172 : 196) * k, sy: (ink ? 84 : 90) * k, glints: 5, waves: 4, tree: [232 * k, 190 * k, k * 1.12],
     bamboo: [[244 * k, 96 * k, 4], [258 * k, 32 * k, 5], [274 * k, 58 * k, 4.4]], branch: [[302 * k, 40 * k, k * .86]], pads: [[176 * k, 256 * k, 1], [62 * k, 250 * k, 0], [226 * k, 236 * k, 0]],
-    from: [215 * k, 90 * k, 50 * k], land: 232 * k, fall: 2, flies: [[40 * k, 250 * k, 176 * k, 262 * k]], nf: 9 }; };
+    from: [215 * k, 90 * k, 50 * k], land: 232 * k, fall: 2, flies: [[40 * k, 250 * k, 176 * k, 262 * k]], nf: 6 }; };
   // behind the game: g has the edges of the bar, the board and the keys, so the house shows between the bar and the board and the lilies under it,
   // or, on a wide screen, beside them
   const behind = (w, h, g, look) => {
@@ -188,37 +189,41 @@ const Garden = (() => {
     if (!g.side) {                                       // upright: the keys under the board
       const u = Math.min(1.5, Math.max(.8, w / 380)), hz = above > 40 ? g.boardTop - 12 : Math.max(g.boardTop + 40, h * .3), hs = 1.25 * u;
       const y1 = below > 44 ? g.boardBottom + below * .32 : h - 150, y2 = below > 44 ? g.boardBottom + below * .66 : h - 110;
-      return { w, h, u, hz, room: above > 44 ? above - 10 : 60, top: g.barBottom, px: above > 44 ? w * .26 : null, py: g.boardTop - 7, hs, sx: w * (ink ? .5 : paper ? .6 : .64), sy: above > 44 ? g.barBottom + Math.max(24 * u, above * .3) : g.barBottom - 28, glints: 9, waves: Math.min(14, Math.ceil((h - hz) / (30 * u))), tree: above > 44 ? [w * .87, g.boardTop - 5, Math.min(1.2 * u, (above - 8) / 104)] : null,
+      return { w, h, u, hz, room: above > 44 ? above - 10 : 60, top: g.barBottom, px: above > 44 ? w * .26 : null, py: g.boardTop - 7, hs, sx: w * (ink ? .5 : paper ? .6 : .64), sy: above > 44 ? g.barBottom + Math.max(24 * u, above * .3) : g.barBottom - 28, glints: 5, waves: Math.min(14, Math.ceil((h - hz) / (30 * u))), tree: above > 44 ? [w * .87, g.boardTop - 5, Math.min(1.2 * u, (above - 8) / 104)] : null,
         hide: [g.boardTop, g.boardBottom], bamboo: [[w - 34 * u, Math.max(40, g.barBottom - 26), 5], [w - 12 * u, Math.max(20, g.barBottom - 60), 4.4]], branch: [[w + 2, g.barBottom - 2, Math.min(1.1 * u, Math.max(.7, above / 92))]],
-        pads: [[w * .13, y1, 1], [w * .27, y2, 0], [w * .4, y1 - 4, 0], [w * .55, y1 + 6, 1], [w * .7, y2 + 3, 0]], from: [w * .84, g.barBottom + 8, w * .22], land: y1, fall: 3, flies: above > 44 ? [[w * .05, w * .75, g.boardTop - above * .4, g.boardTop - 6], [w * .05, w * .9, g.boardBottom + 8, g.keysTop - 6]] : [[0, w, g.barBottom, h]], nf: 14 };
+        pads: [[w * .13, y1, 1], [w * .27, y2, 0], [w * .4, y1 - 4, 0], [w * .55, y1 + 6, 1], [w * .7, y2 + 3, 0]], from: [w * .84, g.barBottom + 8, w * .22], land: y1, fall: 3, flies: above > 44 ? [[w * .05, w * .75, g.boardTop - above * .4, g.boardTop - 6], [w * .05, w * .9, g.boardBottom + 8, g.keysTop - 6]] : [[0, w, g.barBottom, h]], nf: 8 };
     }
     // on its side: room only left and right. Too little of it for a house: the pond, the hills and the plants alone
     const u = Math.min(2.2, Math.max(.75, side / 130)), hz = h * .56, hs = Math.min(u * 1.25, (side - 12) / 104), wide = side >= 84;
-    return { w, h, u, hz, room: h * .5, top: 8, px: wide ? g.left / 2 : null, py: hz + 8 * hs, hs, sx: g.right + (w - g.right) * .42, sy: h * .2, glints: 8, waves: 14, tree: wide ? [g.right + (w - g.right) * .52, hz + 7 * hs, Math.min(u * 1.2, side / 96)] : null, hide: null,
+    return { w, h, u, hz, room: h * .5, top: 8, px: wide ? g.left / 2 : null, py: hz + 8 * hs, hs, sx: g.right + (w - g.right) * .42, sy: h * .2, glints: 5, waves: 14, tree: wide ? [g.right + (w - g.right) * .52, hz + 7 * hs, Math.min(u * 1.2, side / 96)] : null, hide: null,
       bamboo: [[w - 46 * u, h * .3, 5], [w - 22 * u, h * .1, 5], [w - 4 * u, h * .22, 4.4]], branch: [[w + 2, h * .3, Math.min(1.7 * u, side / 100)]],
-      pads: [[g.left * .3, h * .74, 1], [g.left * .62, h * .84, 0], [g.left * .4, h * .93, 1], [g.right + (w - g.right) * .3, h * .8, 1], [g.right + (w - g.right) * .55, h * .9, 0]], from: [g.right + (w - g.right) * .7, h * .32, (w - g.right) * .4], land: h * .8, fall: 3, flies: [[8, g.left - 14, h * .5, h * .92], [g.right + 14, w - 8, h * .5, h * .92]], nf: 14 };
+      pads: [[g.left * .3, h * .74, 1], [g.left * .62, h * .84, 0], [g.left * .4, h * .93, 1], [g.right + (w - g.right) * .3, h * .8, 1], [g.right + (w - g.right) * .55, h * .9, 0]], from: [g.right + (w - g.right) * .7, h * .32, (w - g.right) * .4], land: h * .8, fall: 3, flies: [[8, g.left - 14, h * .5, h * .92], [g.right + 14, w - 8, h * .5, h * .92]], nf: 8 };
   };
 
   // ---------- the movements ----------
-  // one kind of movement: its name, how long it takes in frames of 1/30 s, and what it looks like at the moment t (0 to 1).
-  // Between two of its n points it moves in whole steps of 1/30 s
-  const kind = (sel, name, frames, css, n = 12) => { let s = `@keyframes ${name}{`; for (let i = 0; i <= n; i++) s += `${+(i / n * 100).toFixed(3)}%{${css(i / n)}${i < n ? `;animation-timing-function:steps(${frames / n},end)` : ''}}`; return `${s}}.garden ${sel}{animation:${name} ${frames / 30}s linear infinite}`; };
+  // One kind of movement: how long it takes, in how many equal steps, and what it looks like at the moment t (0 to 1), given at n points.
+  // The step count belongs to the whole movement, not to the stretch between two points: so the browser has nothing to work out in the frames
+  // in between, and all parts step at the same few moments. That is why these are not CSS animations. 30 steps a second for what falls,
+  // 15 for what sways, 10 for what hardly moves.
+  const kind = (sel, sec, steps, css, n = 12) => [sel, { duration: sec * 1000, easing: `steps(${sec * steps})`, iterations: Infinity }, d => Array.from({ length: n + 1 }, (_, i) => css(i / n, d))];
   const wave = (t, k = 1, p = 0) => Math.sin((t * k + p) * 2 * Math.PI), n2 = x => +x.toFixed(2);
-  const fall = t => `opacity:${t < .06 ? n2(t / .06) : t > .93 ? n2(Math.max(0, (1 - t) / .07)) : 1};transform:translate(calc(var(--dx)*${n2(t)} + ${n2(wave(t, 3) * 12)}px),calc(var(--dy)*${n2(Math.min(1, t * 1.06))})) rotate(${n2(wave(t, 3, .2) * 55)}deg)`;
-  const css = () => [
-    kind('.g-bam', 'gBam', 264, t => `transform:rotate(${n2(wave(t) * .55 + wave(t, 2, .2) * .2)}deg)`),
-    kind('.g-br', 'gBr', 288, t => `transform:rotate(${n2(wave(t) * .9 + wave(t, 2, .3) * .3)}deg)`),
-    kind('.g-tree', 'gTree', 276, t => `transform:rotate(${n2(wave(t) * .8)}deg)`),
-    kind('.g-gl', 'gGl', 168, t => `opacity:${n2(.6 + wave(t) * .3)};transform:scaleX(${n2(.9 + wave(t, 1, .1) * .1)})`),
-    kind('.g-bob', 'gBob', 180, t => `transform:translateY(${n2(wave(t) * .9)}px) rotate(${n2(wave(t, 1, .2) * .7)}deg)`),
-    kind('.g-tw', 'gTw', 204, t => `opacity:${n2(Math.max(.05, .45 + wave(t) * .4))}`),
-    kind('.g-cloud', 'gCloud', 1440, t => `transform:translateX(${n2(wave(t) * 16)}px)`, 24),
-    kind('.g-mist', 'gMist', 1200, t => `transform:translateX(${n2(wave(t) * 22)}px)`, 24),
-    kind('.g-wv', 'gWv', 300, t => `transform:translateX(${n2(wave(t) * 7)}px)`),
-    kind('.g-fall', 'gFall', 552, fall, 24), kind('.g-fall.quick', 'gFallQ', 264, fall, 24),
-    ...[0, 1, 2].map(i => kind('.g-fly.f' + i, 'gFly' + i, 384 + i * 48, t => `opacity:${n2(Math.max(0, .55 + wave(t, 2 + i, i * .3) * .55))};transform:translate(${n2(wave(t, 1, i * .2) * 14 + wave(t, 2) * 5)}px,${n2(wave(t, 1, .25 + i * .2) * 9 + wave(t, 3) * 3)}px)`, 24)),
-  ].join('\n');
+  const turn = f => t => ({ transform: `rotate(${n2(f(t))}deg)` }), slide = px => t => ({ transform: `translateX(${n2(wave(t) * px)}px)` });
+  const fall = (t, d) => ({ opacity: t < .06 ? n2(t / .06) : t > .93 ? n2(Math.max(0, (1 - t) / .07)) : 1, transform: `translate(${n2(d.x * t + wave(t, 3) * 12)}px,${n2(d.y * Math.min(1, t * 1.06))}px) rotate(${n2(wave(t, 3, .2) * 55)}deg)` });
+  const MOVES = [
+    kind('.g-bam', 8.8, 15, turn(t => wave(t) * .55 + wave(t, 2, .2) * .2)), kind('.g-br', 9.6, 15, turn(t => wave(t) * .9 + wave(t, 2, .3) * .3)), kind('.g-tree', 9.2, 15, turn(t => wave(t) * .8)),
+    kind('.g-gl', 5.6, 10, t => ({ opacity: n2(.6 + wave(t) * .3), transform: `scaleX(${n2(.9 + wave(t, 1, .1) * .1)})` })),
+    kind('.g-bob', 6, 10, t => ({ transform: `translateY(${n2(wave(t) * .9)}px) rotate(${n2(wave(t, 1, .2) * .7)}deg)` })),
+    kind('.g-tw', 6.8, 10, t => ({ opacity: n2(Math.max(.05, .45 + wave(t) * .4)) })),
+    kind('.g-cloud', 48, 10, slide(16), 24), kind('.g-mist', 40, 10, slide(22), 24), kind('.g-wv', 10, 10, slide(7)),
+    kind('.g-fall.quick', 8.8, 30, fall, 24), kind('.g-fall', 18.4, 30, fall, 24),
+    ...[0, 1, 2].map(i => kind('.g-fly.f' + i, 12.8 + i * 1.6, 15, t => ({ opacity: n2(Math.max(0, .55 + wave(t, 2 + i, i * .3) * .55)), transform: `translate(${n2(wave(t, 1, i * .2) * 14 + wave(t, 2) * 5)}px,${n2(wave(t, 1, .25 + i * .2) * 9 + wave(t, 3) * 3)}px)` }), 24)),
+  ];
+  // sets the parts of a view moving (more: the extra ones that come after a win) and returns their animations
+  const move = (el, more = false) => [...el.querySelectorAll(more ? '.mv.more' : '.mv:not(.more,.set)')].map(m => {
+    const [, how, frames] = MOVES.find(k => m.matches(k[0])), d = { x: +m.dataset.x, y: +m.dataset.y };
+    return m.animate(frames(d), { ...how, delay: -m.dataset.d * 1000 });
+  });
   const top = (look, level) => C[look][level].s[0];
-  return { view, frame, round, behind, css, top, mixed };
+  return { view, frame, round, behind, move, top, mixed };
 })();
 if (typeof module !== 'undefined') module.exports = Garden;
