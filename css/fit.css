@@ -17,13 +17,6 @@
   #msg{height:26px;font-size:12.5px}#msg span{padding:4px 12px}
   .tool{height:44px}.dig{height:44px}
   @supports (text-box:trim-both cap alphabetic){#bar div{padding:9px 6px}#bar small{margin-bottom:9px}}
-  /* the celebration: sized by the height as well, so it never runs off a short screen */
-  #cel .box{padding:min(28px,3vh) 18px}
-  #cel .art{width:min(130px,17vh);height:min(130px,17vh);margin-bottom:min(6px,1vh)}
-  #celTitle{font-size:min(11vw,13vh,88px)}#celAmt{font-size:min(11vw,13vh,84px);margin-top:min(14px,2vh)}
-  #cel[data-quiet="1"] #celAmt{font-size:min(8vw,10vh,56px)}
-  #celLine{margin-top:min(10px,1.6vh);font-size:min(3.6vw,4.4vh,20px)}#celSub{margin-top:min(10px,1.6vh);font-size:min(14px,3.8vh)}
-  #cel .hint{margin-top:min(22px,3vh)}
 }
 
 /* on its side (a phone turned, a short wide window): the board takes the right, everything else stacks in a column on the left.
@@ -37,10 +30,10 @@
     padding-left:var(--l);padding-right:var(--r);--padh:calc(var(--l) + var(--r));
     --gap:clamp(3px,calc((100dvh - var(--padv) - 279px) / 4),6px);   /* 279px: the column's parts without the gaps */
     --bd:min(calc(100dvh - var(--padv)),calc(100vw - var(--padh) - 16px - 250px));--col:min(340px,calc(100vw - var(--padh) - 16px - var(--bd)));
-    max-width:none;display:grid;grid-template-columns:var(--col) var(--bd);grid-template-rows:1fr repeat(5,max-content) 1fr;column-gap:16px;row-gap:0;justify-content:center}
+    max-width:none;display:grid;grid-template-columns:var(--col) var(--bd);grid-template-rows:1fr repeat(3,max-content) 1fr;column-gap:16px;row-gap:0;justify-content:center}
   #app>*{grid-column:1;max-width:none}
-  .top{grid-row:2}#bar{grid-row:3}#msg{grid-row:4}#tools{grid-row:5}#pad{grid-row:6}
-  #bar,#msg,#tools,#pad{margin-top:var(--gap)}   /* gaps only between the parts: the free rows above and below take no gap */
+  .top{grid-row:2}#bar{grid-row:3}#keys{grid-row:4}
+  #bar,#keys{margin-top:var(--gap)}   /* gaps only between the parts: the free rows above and below take no gap */
   #stage{grid-column:2;grid-row:1/-1;width:var(--bd);height:var(--bd);align-self:center}
   #tools{gap:6px}.tool{font-size:11px;gap:2px}.tool em{padding:1px 4px}
   #pad{grid-template-columns:repeat(3,1fr);gap:5px}.dig{height:40px;flex-direction:row;gap:6px}.dig small{margin-top:0}
@@ -51,6 +44,16 @@
   #bar div{padding:5px 4px 6px}#bar small{font-size:9.5px;margin-bottom:3px}#bar b{font-size:14px}
   @supports (text-box:trim-both cap alphabetic){#bar div{padding:8px 4px}#bar small{margin-bottom:8px}}
   #msg{height:24px}.tool{height:42px}
+}
+
+/* wide windows, such as a laptop's: the keys beside the board as well, so the board is not squeezed between them and the bar */
+@media (min-width:900px) and (min-height:621px) and (min-aspect-ratio:4/3){
+  #app{--padv:calc(var(--safe-top) + max(16px,var(--safe-bottom)));--gap:14px;--bd:min(calc(100dvh - var(--padv) - 8px),calc(100vw - 440px),900px);
+    max-width:none;display:grid;grid-template-columns:360px var(--bd);grid-template-rows:1fr repeat(3,max-content) 1fr;column-gap:26px;row-gap:0;justify-content:center;padding-top:max(14px,var(--safe-top));padding-bottom:max(14px,var(--safe-bottom))}
+  #app>*{grid-column:1;max-width:none}
+  .top{grid-row:2}#bar{grid-row:3}#keys{grid-row:4}#bar,#keys{margin-top:var(--gap)}
+  #stage{grid-column:2;grid-row:1/-1;width:var(--bd);height:var(--bd);align-self:center}
+  .tool{height:58px;font-size:13px}#pad{grid-template-columns:repeat(3,1fr);gap:9px}.dig{height:62px;gap:3px}.dig b{font-size:28px}
 }
 
 /* the phone's bars leave less height than the screen has, so what is left is measured, not the screen. The room comes out of the empty
@@ -72,13 +75,25 @@
   @container game (max-height:290px){#pad{grid-template-columns:repeat(10,1fr)}.dig{grid-column:span 2}.dig:nth-child(6){grid-column:2/span 2}}
 }
 
-/* big monitors and tablets: the same screen, larger */
-@media (min-width:900px) and (min-height:1150px){
+/* big monitors: the same, larger */
+@media (min-width:1500px) and (min-height:1150px) and (min-aspect-ratio:4/3){
+  #app{--bd:min(calc(100dvh - var(--padv) - 60px),1100px);grid-template-columns:460px var(--bd);column-gap:36px}#keys{max-width:none}
+  .tool{height:70px;font-size:15px}.dig{height:80px}.dig b{font-size:36px}.dig small{font-size:14px}#bar small{font-size:13px}#bar b{font-size:24px}#msg{height:42px;font-size:17px}
+}
+/* big tablets held upright: the same screen, larger */
+@media (min-width:900px) and (min-height:1150px) and (max-aspect-ratio:4/3){
   #app{max-width:840px;--gap:14px;padding-top:max(22px,var(--safe-top));padding-bottom:max(24px,var(--safe-bottom))}
   .top{height:48px;grid-template-columns:52px 1fr 52px}.icon{width:52px;height:48px}.icon svg{width:26px;height:26px}
-  #bar,#tools,#pad{max-width:700px}
+  #bar,#keys,#tools,#pad{max-width:700px}
   #bar small{font-size:12px}#bar b{font-size:22px}
   #msg{height:40px;font-size:16px}
   .tool{height:60px;font-size:14px}.tool svg{width:25px;height:25px}
   #pad{gap:8px}.dig{height:68px}.dig b{font-size:30px}.dig small{font-size:11px}
+}
+@media (max-width:300px){#done .pair{flex-direction:column}#done .gold{font-size:15px}}
+@media (max-height:620px) and (orientation:portrait){#done{padding:6px 14px 9px;gap:5px}}
+/* keys beside the board: the name would stand on the open sky, so it gets the same solid ground as the bar under it */
+@media (orientation:landscape) and (max-height:620px) and (min-aspect-ratio:4/3),(min-width:900px) and (min-height:621px) and (min-aspect-ratio:4/3){
+  #scene:not([hidden])~#app .top::before{content:"";grid-area:1/2;align-self:stretch;margin:0 6px;border-radius:12px;background:var(--deep);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
+  #app .brand{grid-area:1/2;font-size:clamp(12px,calc((100cqw - 134px) / 8.11),24px)}#app #pauseBtn{grid-column:3}
 }

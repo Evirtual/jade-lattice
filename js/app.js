@@ -9,26 +9,29 @@ const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 const L = lv => E.LEVELS[lv];
 const randSeed = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] || 1; };
 const THEMES = ['jade', 'ink', 'paper'];
-// the browser and status bar take the colour at the top of the page, so they meet it without a seam
+// without the garden the browser and status bar take the colour at the top of the page, so they meet it without a seam
 const THEME_BG = { jade: '#1c4b39', ink: '#33265a', paper: '#fffaf0' };
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const spoken = lv => L(lv).givens.join(' to ') + ' numbers to start';
 const rc = i => `row ${E.ROW(i) + 1}, column ${E.COL(i) + 1}`;
 
 // ---------- state + storage ----------
 const blank = () => ({ played: 0, solved: 0, best: null, hints: 0 });
-let S = { v: 1, level: 'easy', theme: 'jade', notes: false, opts: { check: false, auto: true, same: true, peers: true }, stats: {}, g: null };
+let S = { v: 1, level: 'easy', theme: 'jade', notes: false, opts: { check: false, auto: true, same: true, peers: true, garden: true }, stats: {}, games: {} };   // games: one puzzle for each level
+const G = () => S.games[S.level] || null;
 let SOL = null;                                          // the solution of the puzzle in play (worked out, not saved)
+let home = true, pick = 'easy', homeNote = '';              // the main screen, the level in its window, and what it has to say
 let busy = false, fast = false, paused = false, note = '', noteTone = '';
 let nextSeed = TEST && +new URLSearchParams(location.search).get('seed') || null;   // tests can ask for a puzzle
 let runFrom = null;                                      // when the clock last started running
 const okN = x => Number.isInteger(x) && x >= 0 && x < 1e12;
 function readGame(g) {
-  // a saved puzzle is used only if it is whole: a real puzzle with one solution, and entries that fit it
+  // a saved puzzle is used only if it is whole: entries that fit its puzzle (and, checked when it is opened, one solution)
   if (!g || typeof g !== 'object' || !L(g.level)) return null;
   const p = E.decode(g.puzzle);
   if (!p || !E.isGrid(g.vals) || !Array.isArray(g.notes) || g.notes.length !== 81) return null;
   if (!g.notes.every(n => Number.isInteger(n) && n >= 0 && n < 512)) return null;
   if (p.some((v, i) => v && g.vals[i] !== v)) return null;
-  if (E.count(p, 2) !== 1) return null;
   const hinted = Array.isArray(g.hinted) ? g.hinted.filter(i => Number.isInteger(i) && i >= 0 && i < 81 && !p[i]) : [];
   const undo = Array.isArray(g.undo) ? g.undo.filter(u => u && Array.isArray(u.c) && u.c.every(c => Array.isArray(c) && c.length === 3 && !p[c[0]])).slice(-300) : [];
   return { level: g.level, seed: okN(g.seed) ? g.seed : 0, puzzle: g.puzzle, vals: g.vals.slice(), notes: g.notes.slice(), hinted, undo,
@@ -47,40 +50,48 @@ function load() {
       const x = s.stats[lv];
       if (x && okN(x.played) && okN(x.solved) && okN(x.hints) && (x.best === null || okN(x.best))) S.stats[lv] = { played: x.played, solved: x.solved, best: x.best, hints: x.hints };
     }
-    if (s.g) {
-      const g = readGame(s.g);
-      if (g) { S.g = g; SOL = E.solve(E.decode(g.puzzle)); S.level = g.level; }
-      else note = 'The saved puzzle could not be read, so a new one was started';
+    // before 1.0.9 there was one saved puzzle, S.g; it becomes the one of its own level
+    const old = s.g ? [s.g] : [], all = s.games && typeof s.games === 'object' ? E.ORDER.map(lv => s.games[lv]).filter(Boolean) : [];
+    for (const x of [...old, ...all]) {
+      const g = readGame(x);
+      if (g) { S.games[g.level] = g; if (x === s.g) S.level = g.level; }
+      else homeNote = 'A saved puzzle could not be read';
     }
-  } else if (raw) note = 'The saved game could not be read: a fresh start';
+  } else if (raw) homeNote = 'The saved game could not be read';
   for (const lv of E.ORDER) if (!S.stats[lv]) S.stats[lv] = blank();
 }
 function save() {
-  const g = S.g;
+  clearTimeout(saveT); saveT = 0;
+  const g = G();
   if (g && runFrom != null) { const now = performance.now(); g.elapsed += now - runFrom; runFrom = now; }
   if (g) g.elapsed = Math.round(g.elapsed);
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 }
+// a tap is saved a moment after the last one; leaving the page, the game or the screen saves at once
+let saveT = 0;
+const saveSoon = () => { if (fast) return save(); clearTimeout(saveT); saveT = setTimeout(save, 400); };
+// S.level is the level in play, and the one the main screen opens on
 load();
-const G = () => S.g;
-let PZ = S.g ? E.decode(S.g.puzzle) : null;               // the givens of the puzzle in play
+pick = S.level;
+let PZ = null;                                            // the givens of the puzzle in play
 
 // ---------- the clock: runs only while the puzzle is on screen ----------
 const menuOpen = () => $('menu').open;
-const running = () => !!(S.g && !S.g.done && !paused && !busy && !menuOpen() && document.visibilityState === 'visible');
+const running = () => !!(!home && PZ && G() && !G().done && !paused && !busy && !menuOpen() && document.visibilityState === 'visible');
 function syncClock() {
   const on = running();
   if (on && runFrom == null) runFrom = performance.now();
-  else if (!on && runFrom != null) { S.g.elapsed += performance.now() - runFrom; runFrom = null; save(); }
+  else if (!on && runFrom != null) { G().elapsed += performance.now() - runFrom; runFrom = null; save(); }
 }
-const elapsed = () => (S.g ? S.g.elapsed + (runFrom != null ? performance.now() - runFrom : 0) : 0);
+const elapsed = () => (G() ? G().elapsed + (runFrom != null ? performance.now() - runFrom : 0) : 0);
 let lastSave = 0;
 setInterval(() => {
   syncClock();
+  if (home) return;
   setText($('vTime'), E.fmtTime(elapsed()));   // 4 ticks a second, one new value: an unchanged text is not written, so no layout
   if (runFrom != null && performance.now() - lastSave > 5000) { lastSave = performance.now(); save(); }
 }, 250);
-document.addEventListener('visibilitychange', () => { syncClock(); save(); });
+document.addEventListener('visibilitychange', () => { syncClock(); save(); rest(); });
 addEventListener('pagehide', () => { syncClock(); if (!TEST) save(); });   // the UI tests put your saved game back as they leave
 
 // ---------- the board ----------
@@ -89,13 +100,16 @@ function buildGrid() {
   const grid = $('grid');
   grid.innerHTML = '';
   for (let b = 0; b < 9; b++) {
-    const box = document.createElement('div'); box.className = 'box';
+    const box = document.createElement('div'); box.className = 'box'; box.setAttribute('role', 'presentation');
     for (const i of E.UNITS[18 + b]) {
-      const c = document.createElement('div'); c.className = 'cell'; c.dataset.i = i;
+      const c = document.createElement('div'); c.className = 'cell'; c.dataset.i = i; c.id = 'c' + i; c.tabIndex = -1; c.style.setProperty('--r', E.ROW(i));
+      c.setAttribute('role', 'gridcell'); c.setAttribute('aria-colindex', E.COL(i) + 1);
       cells[i] = c; box.append(c);
     }
     grid.append(box);
   }
+  // the boxes are nine by nine for the eye; a screen reader gets rows
+  for (let r = 0; r < 9; r++) { const w = document.createElement('div'); w.className = 'sr'; w.setAttribute('role', 'row'); w.setAttribute('aria-rowindex', r + 1); w.setAttribute('aria-owns', E.UNITS[r].map(i => 'c' + i).join(' ')); grid.append(w); }
   $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button class="dig" data-d="${d}"><b>${d}</b><small></small></button>`).join('');
 }
 const cellKey = [], cellHtml = [];
@@ -103,10 +117,14 @@ function renderGrid() {
   const g = G(), sel = g ? g.sel : -1, v = g ? g.vals : null;
   const selV = sel >= 0 && v ? v[sel] : 0;
   const clash = g ? E.conflicts(v) : new Set();
-  const hidden = paused || busy || !g;
+  const hidden = paused || busy || !g || !PZ, soft = !fast && !RM.matches && !hidden && !swapped;
+  swapped = false;
+  const at = sel >= 0 ? sel : lastCell;                     // Tab reaches one cell, the arrows go from there
+  if (at !== tabCell) { if (tabCell >= 0) cells[tabCell].tabIndex = -1; cells[at].tabIndex = 0; tabCell = at; }
+  if (sel >= 0) lastCell = sel;
   for (let i = 0; i < 81; i++) {
     const c = cells[i];
-    if (hidden) { if (cellKey[i] !== 'x') { c.className = 'cell'; c.innerHTML = ''; c.removeAttribute('aria-label'); cellKey[i] = 'x'; cellHtml[i] = ''; } continue; }
+    if (hidden) { if (cellKey[i] !== 'x') { c.className = 'cell'; c.innerHTML = ''; c.setAttribute('aria-label', busy ? 'Not ready' : 'Hidden'); c.removeAttribute('aria-selected'); cellKey[i] = 'x'; cellHtml[i] = ''; } continue; }
     const val = v[i], gv = PZ[i];
     const cls = ['cell'];
     if (gv) cls.push('given');
@@ -118,21 +136,27 @@ function renderGrid() {
     if (g.hinted.includes(i) && val) cls.push('hinted');
     let html;
     if (val) html = `<span class="v">${val}</span>`;
-    else if (g.notes[i]) html = '<span class="nt">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<i${S.opts.same && d === selV ? ' class="hl"' : ''}>${g.notes[i] & E.BIT(d) ? d : ''}</i>`).join('') + '</span>';
+    else if (g.notes[i]) html = '<span class="nt">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => g.notes[i] & E.BIT(d) ? `<i${S.opts.same && d === selV ? ' class="hl"' : ''}>${d}</i>` : '<i></i>').join('') + '</span>';
     else html = '';
     const label = `Row ${E.ROW(i) + 1}, column ${E.COL(i) + 1}: ` + (val ? val + (gv ? ', given' : '') : g.notes[i] ? 'notes ' + E.digitsOf(g.notes[i]).join(' ') : 'empty');
     const key = cls.join(' ') + '|' + html;
     if (cellKey[i] === key) continue;
     cellKey[i] = key;
-    const was = c.querySelector('.v')?.textContent;
+    const was = c.querySelector('.v')?.textContent, old = cellHtml[i];
     c.className = cls.join(' ');
-    if (cellHtml[i] !== html) { cellHtml[i] = html; c.innerHTML = html; c.setAttribute('aria-label', label); }
+    c.setAttribute('aria-selected', String(i === sel));
+    if (cellHtml[i] !== html) { cellHtml[i] = html; c.innerHTML = html; if (soft && old && old !== 'x' && (!val || !was) && !html.includes('nt')) fadeOut(c, old); c.setAttribute('aria-label', label); }
     else if (!html || !c.hasAttribute('aria-label')) c.setAttribute('aria-label', label);
     if (val && String(val) !== was && !gv && !fast && !RM.matches && popNext === i) c.classList.add('pop');
   }
   popNext = -1;
 }
-let popNext = -1;
+let popNext = -1, tabCell = -1, lastCell = 40;
+let swapped = false;                                      // another puzzle is on the board: nothing of the last one fades out
+function fadeOut(c, html) {
+  const o = document.createElement('span'); o.className = 'gone'; o.setAttribute('aria-hidden', 'true'); o.innerHTML = html.replace('class="v"', '');
+  c.append(o); o.onanimationend = () => o.remove(); setTimeout(() => o.remove(), 400);
+}
 
 // ---------- messages ----------
 function setMsg(t, tone = '') {
@@ -170,43 +194,43 @@ function fitVal(b, force) {
   let px = parseFloat(getComputedStyle(b).fontSize);
   while (b.scrollWidth > b.clientWidth + 0.5 && px > 8) drawAt(b, px -= 0.5);
 }
-const fitAll = force => { for (const b of document.querySelectorAll('#bar small,#bar b,.tool>span')) fitVal(b, force); if (force) fitName(); };
+const fitAll = force => { for (const b of document.querySelectorAll('#bar small,#bar b,.tool>span,#homeLine')) fitVal(b, force); if (force) fitName(); };
 // the game's name stays clear of the header's buttons, 8px or more each side
 function fitName() {
-  const n = document.querySelector('.brand'), bar = n.parentElement;
-  n.style.fontSize = '';
-  let px = parseFloat(getComputedStyle(n).fontSize);
-  while (n.offsetWidth > bar.clientWidth - 2 * $('menuBtn').offsetWidth - 16 && px > 10) drawAt(n, px -= 0.5);
+  for (const n of document.querySelectorAll('.brand')) {
+    const bar = n.parentElement;
+    if (!bar.clientWidth) continue;
+    n.style.fontSize = '';
+    let px = parseFloat(getComputedStyle(n).fontSize);
+    while (n.offsetWidth > bar.clientWidth - 2 * bar.querySelector('.icon').offsetWidth - 16 && px > 10) drawAt(n, px -= 0.5);
+  }
 }
+// the line over the keys speaks only when there is something to say; which cell is picked, the board shows (and a screen reader reads the cell itself)
 function message() {
   const g = G();
   if (note) return setMsg(note, noteTone);
   if (busy) return setMsg(`Making ${/^[EAIOU]/.test(L(S.level).name) ? 'an' : 'a'} ${L(S.level).name} puzzle\u2026`);
-  if (!g) return setMsg('');
-  if (g.done) return setMsg(`Solved in ${E.fmtTime(g.elapsed)}: pick the next puzzle`, 'good');
-  if (paused) return setMsg('Paused: the clock is stopped');
-  if (g.sel < 0) return setMsg(S.notes ? 'Notes on: tap a cell, then digits to pencil in' : 'Tap a cell, then a digit');
-  if (PZ[g.sel]) return setMsg(`A given ${g.vals[g.sel]}: it can't be changed`);
-  setMsg(S.notes ? `Notes on: digits go in as pencil marks (${rc(g.sel)})` : `Row ${E.ROW(g.sel) + 1} \u00b7 column ${E.COL(g.sel) + 1}`);
+  setMsg(g && !g.done && !paused && !g.counted && g.sel < 0 ? 'Tap a cell, then a digit' : '');
 }
 
 // ---------- rendering ----------
 function render() {
-  const g = G(), off = !g || g.done || paused || busy;
+  const g = G(), off = !busy && (!g || g.done || paused);   // while a puzzle is made the keys do nothing but keep their look: it takes a blink
   renderGrid();
   setText($('vLevel'), L(g ? g.level : S.level).name);
   setText($('vTime'), E.fmtTime(elapsed()));
   const mi = $('vMist');
-  if (S.opts.check) { setText($('lMist'), 'Mistakes'); setText(mi, g ? String(g.mistakes) : '0'); mi.className = g && g.mistakes ? 'bad' : ''; }
-  else { setText($('lMist'), 'Mistakes'); setText(mi, 'Check off'); mi.className = 'off'; }
+  if (S.opts.check) { setText(mi, g ? String(g.mistakes) : '0'); mi.className = g && g.mistakes ? 'bad' : ''; }
+  else { setText(mi, 'Not checked'); mi.className = 'off'; }
   const used = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   if (g) for (const v of g.vals) used[v]++;
   document.querySelectorAll('.dig').forEach(b => {
     const d = +b.dataset.d, left = Math.max(0, 9 - used[d]);
-    setText(b.querySelector('small'), g ? String(left) : '');
-    b.classList.toggle('full', !!g && left === 0);
+    setText(b.querySelector('small'), g && !busy ? String(left) : '');
+    b.classList.toggle('full', !!g && !busy && left === 0);
     b.classList.toggle('note', S.notes);
     b.disabled = off;
+    if (g && left === 0 && !off && !busy) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
     b.setAttribute('aria-label', `${d}, ${left} left to place`);
     b.title = `${d} (${left} left to place)`;
   });
@@ -215,18 +239,25 @@ function render() {
   setText($('hintCount'), g ? String(g.hints) : '0');
   $('hint').setAttribute('aria-label', `Hint, ${g ? g.hints : 0} used in this puzzle`);
   fitAll();
-  $('undo').disabled = off || !g.undo.length;
+  $('undo').disabled = off || busy || !g.undo.length;
   $('erase').disabled = off;
   $('notes').disabled = off;
   $('hint').disabled = off;
   $('pauseBtn').disabled = !g || g.done || busy;
   renderPause();
   $('pauseCover').hidden = !paused || !g || g.done;
-  $('doneCover').hidden = !(g && g.done) || celebrating;
-  if (g && g.done) renderDone();
+  const over = !!(g && g.done), card = over && !celebrating;
+  $('keys').classList.toggle('over', card);
+  if (card) renderDone();
+  if (card && $('done').hidden) { $('done').hidden = false; $('done').classList.toggle('in', !fast); if (!home) $('doneTitle').focus({ preventScroll: true }); }
+  else if (!card) $('done').hidden = true;
+  $('scene').classList.toggle('awake', over);
+  rest();
   message();
   note = ''; noteTone = '';
+  if (bumpNext) { bump(bumpNext); bumpNext = null; }         // after everything is drawn: drawing takes the class away
 }
+let bumpNext = null;
 let pauseDrawn = null;
 function renderPause() {
   if (pauseDrawn === paused) return;
@@ -237,21 +268,23 @@ function renderPause() {
   $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
   $('pauseBtn').title = (paused ? 'Resume' : 'Pause') + ' (P)';
 }
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function renderDone() {
-  const g = G();
-  $('doneTitle').textContent = 'Solved!';
-  const bits = [L(g.level).name, E.fmtTime(g.elapsed), g.hints ? `${g.hints} hint${g.hints > 1 ? 's' : ''}` : 'no hints'];
-  if (S.opts.check) bits.push(`${g.mistakes} mistake${g.mistakes === 1 ? '' : 's'} marked`);
-  $('doneLine').textContent = bits.join(' \u00b7 ');
-  $('doneBest').hidden = !g.newBest;
-  $('doneLevels').innerHTML = E.ORDER.map(lv => `<button data-lv="${lv}" class="${lv === g.level ? 'cur' : ''}">${L(lv).name}</button>`).join('');
+  const g = G(), best = S.stats[g.level].best;
+  setText($('doneTitle'), g.newBest ? 'New best!' : 'Solved!');
+  const bits = [L(g.level).name + ' in ' + E.fmtTime(g.elapsed)];
+  if (g.hints) bits.push(plural(g.hints, 'hint'));
+  if (S.opts.check && g.mistakes) bits.push(plural(g.mistakes, 'mistake'));
+  if (best != null && !g.newBest) bits.push('best ' + E.fmtTime(best));
+  setText($('doneLine'), bits.join(', '));
 }
 
 // ---------- playing ----------
 function select(i) {
   const g = G();
   if (!g || g.done || paused || busy) return;
-  g.sel = i; save(); render();
+  g.sel = i; saveSoon(); render();
+  if (document.activeElement !== cells[i]) cells[i].focus({ preventScroll: true });
 }
 function countPlayed() {
   const g = G();
@@ -265,6 +298,7 @@ function commit(changes, hintCell = -1) {
   g.undo.push(hintCell >= 0 ? { c: before, h: hintCell } : { c: before });
   if (g.undo.length > 300) g.undo.shift();
   countPlayed();
+  $('grid').classList.remove('deal');                       // still coming up: the digits stand at once
 }
 function clearPeers(i, d, changes) {
   if (!S.opts.auto) return;
@@ -275,31 +309,32 @@ function cantEdit() {
   const g = G();
   if (!g || g.done || paused || busy) return true;
   if (g.sel < 0) { note = 'Pick a cell first'; render(); return true; }
-  if (PZ[g.sel]) { note = `That ${g.vals[g.sel]} is a given: it can't be changed`; render(); return true; }
+  if (PZ[g.sel]) { note = `This ${g.vals[g.sel]} can\u2019t be changed`; render(); return true; }
   return false;
 }
 function digit(d) {
   if (cantEdit()) return;
   const g = G(), i = g.sel;
+  // all nine are on the board: the key only takes that digit out of the picked cell
+  if (g.vals.filter(v => v === d).length >= 9 && g.vals[i] !== d && !(S.notes && !g.vals[i] && g.notes[i] & E.BIT(d))) { note = `All nine ${d}s are placed`; render(); return; }
   if (S.notes) {
-    if (g.vals[i]) { note = 'Notes go in empty cells: erase the digit first'; render(); return; }
+    if (g.vals[i]) { note = 'Notes go in empty cells'; render(); return; }
     commit([[i, 0, g.notes[i] ^ E.BIT(d)]]);
   } else if (g.vals[i] === d) {
     commit([[i, 0, 0]]);
-    note = `${d} taken out of ${rc(i)}`;
   } else {
     const ch = [[i, d, 0]];
     clearPeers(i, d, ch);
     commit(ch);
     popNext = i;
-    if (S.opts.check && d !== SOL[i]) { g.mistakes++; note = `${d} is not right here: mistake ${g.mistakes}`; noteTone = 'bad'; bump($('vMist')); }
+    if (S.opts.check && d !== SOL[i]) { g.mistakes++; note = `${d} is not right here`; noteTone = 'bad'; bumpNext = $('vMist'); }
   }
   after();
 }
 function erase() {
   if (cantEdit()) return;
   const g = G(), i = g.sel;
-  if (!g.vals[i] && !g.notes[i]) { note = 'This cell is already empty'; render(); return; }
+  if (!g.vals[i] && !g.notes[i]) return;
   commit([[i, 0, 0]]);
   after();
 }
@@ -310,8 +345,8 @@ function undo() {
   for (const [i, v, n] of u.c) { g.vals[i] = v; g.notes[i] = n; }
   if (u.h != null) g.hinted = g.hinted.filter(x => x !== u.h);
   g.sel = u.c[0][0];
-  note = u.h != null ? `Hint undone: the count stays at ${g.hints} (a hint seen is a hint used)` : `Undone: ${rc(u.c[0][0])}`;
-  save(); render();
+  if (u.h != null) note = 'Hint undone, still counted';
+  saveSoon(); render();
 }
 function hint() {
   const g = G();
@@ -329,15 +364,15 @@ function hint() {
   commit(ch, i);
   g.hinted.push(i); g.hints++; S.stats[g.level].hints++;
   g.sel = i; popNext = i;
-  note = `Hint: ${d} in ${rc(i)} \u00b7 ${g.hints} hint${g.hints > 1 ? 's' : ''} used`; noteTone = 'gold';
-  bump($('hintCount'));
+  note = `${d} in ${rc(i)}`; noteTone = 'gold';
+  bumpNext = $('hintCount');
   after();
 }
 function after() {
   const g = G();
   if (g.vals.every((v, i) => v === SOL[i])) return finish();
-  if (E.filled(g.vals) && !note) { note = 'Every cell is filled, but the grid is not solved: some digits are wrong'; noteTone = 'bad'; }
-  save(); render();
+  if (E.filled(g.vals) && !note) { note = 'Full, but some digits are wrong'; noteTone = 'bad'; }
+  saveSoon(); render();
 }
 let celebrating = false;
 function finish() {
@@ -351,40 +386,13 @@ function finish() {
   g.newBest = !g.hints && (st.best == null || g.elapsed < st.best);
   if (g.newBest) st.best = g.elapsed;
   save();
-  if (!fast && !RM.matches) { celebrating = true; setTimeout(() => { celebrating = false; render(); }, 1000); }
+  const calm = fast || RM.matches;
+  celebrating = !calm;
   render();
-  waveBoard();
-  // then the whole screen celebrates, like the slot's big wins; the solved card with the next puzzle waits underneath
-  const lv = L(g.level).name, best = st.best;
-  // a new puzzle started in the second before it shows (from the Menu) skips it: it belongs to the puzzle just solved
-  setTimeout(() => S.g === g && celebrate({ title: g.newBest ? 'New best!' : 'Solved!', line: `${lv} \u00b7 No.\u00a0${String(E.serial(g.level, g.seed)).replace(/-/g, '\u2011')}`, text: E.fmtTime(g.elapsed),
-    ...JADE_CEL, art: JADE_ART,
-    sub: [g.hints ? `${g.hints} hint${g.hints > 1 ? 's' : ''} used` : 'no hints', best != null ? `best ${lv} time ${E.fmtTime(best)}` : ''].filter(Boolean) }), fast || RM.matches ? 0 : 1000);
-}
-function waveBoard() {
-  if (fast || RM.matches) return;
-  const last = G().undo.length ? G().undo[G().undo.length - 1].c[0][0] : 40;
-  // all 81 off, one reflow to restart the animation, then all on: a reflow per cell cost a style pass each
-  for (const c of cells) c.classList.remove('wave');
-  void $('grid').offsetWidth;
-  for (let i = 0; i < 81; i++) {
-    const c = cells[i], dist = Math.abs(E.ROW(i) - E.ROW(last)) + Math.abs(E.COL(i) - E.COL(last));
-    c.style.animationDelay = dist * 45 + 'ms'; c.classList.add('wave');
-  }
-  setTimeout(() => cells.forEach(c => { c.classList.remove('wave'); c.style.animationDelay = ''; }), 1600);
-  const r = $('board').getBoundingClientRect(), fx = $('fx');
-  const cols = ['--acc', '--acc2', '--gold', '--gold2'].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
-  for (let k = 0; k < 70; k++) {
-    const b = document.createElement('i'); b.className = 'bit';
-    b.style.background = cols[k % cols.length];
-    b.style.left = r.left + r.width / 2 + 'px'; b.style.top = r.top + r.height / 2 + 'px';
-    fx.append(b);
-    const ang = Math.random() * Math.PI * 2, sp = 140 + Math.random() * 260, dx = Math.cos(ang) * sp, dy = Math.sin(ang) * sp - 120;
-    b.animate([{ transform: 'translate(-50%,-50%) rotate(0) scale(.4)', opacity: 1 },
-      { transform: `translate(${dx}px,${dy}px) rotate(${360 + Math.random() * 360}deg) scale(1)`, opacity: 1, offset: 0.45 },
-      { transform: `translate(${dx * 1.15}px,${dy + 420}px) rotate(${900 + Math.random() * 360}deg) scale(.8)`, opacity: 0 }],
-      { duration: 1500 + Math.random() * 700, easing: 'cubic-bezier(.2,.7,.4,1)', delay: 150 + Math.random() * 200 }).onfinish = () => b.remove();
-  }
+  if (calm) return;
+  // the last digit lands, a soft light passes over the board, and then the card comes up where the keys were
+  setTimeout(() => $('shine').classList.add('on'), 200);
+  setTimeout(() => { $('shine').classList.remove('on'); if (celebrating) { celebrating = false; render(); } }, 1450);
 }
 function bump(el) { if (fast || RM.matches) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 let maker = null, making = 0;                            // the worker, and the number of the latest request
@@ -397,10 +405,10 @@ function makeAway(level, seed, id) {
   });
 }
 function newGame(level, why = '') {
-  busy = true; paused = false;
-  if (S.g && runFrom != null) { S.g.elapsed += performance.now() - runFrom; runFrom = null; }
+  if (runFrom != null) { G().elapsed += performance.now() - runFrom; runFrom = null; }
+  busy = true; paused = false; celebrating = false;
   S.level = level;
-  render();
+  render(); placeScene();
   const id = ++making, first = nextSeed ?? randSeed();
   nextSeed = null;
   const make = (p = null) => {
@@ -408,44 +416,187 @@ function newGame(level, why = '') {
     let seed = first;
     for (let k = 0; !p && k < 5; k++) { try { p = E.generate(level, seed); } catch { seed = randSeed(); } }
     PZ = p.puzzle; SOL = p.solution;
-    S.g = { level, seed: p.seed, puzzle: E.encode(p.puzzle), vals: p.puzzle.slice(), notes: Array(81).fill(0), hinted: [], undo: [],
+    S.games[level] = { level, seed: p.seed, puzzle: E.encode(p.puzzle), vals: p.puzzle.slice(), notes: Array(81).fill(0), hinted: [], undo: [],
       elapsed: 0, hints: 0, mistakes: 0, counted: false, done: false, sel: -1, newBest: false };
     busy = false;
-    note = why || `New ${L(level).name} puzzle, No. ${E.serial(level, p.seed)} \u00b7 ${p.givens} givens`;
-    if (why) noteTone = 'bad';
-    save(); render(); if (menuOpen()) renderMenu();
+    note = why; if (why) noteTone = 'bad';
+    lastCell = 40;
+    save(); render(); deal(); if (menuOpen()) renderMenu(); if (home) renderHome();
   };
   if (fast) make(); else setTimeout(() => makeAway(level, first, id).then(make, () => make()), 30);   // let the "Making" message paint first
+}
+// a new puzzle's digits come up softly, row by row
+let dealT = 0;
+function deal() {
+  if (fast || RM.matches) return;
+  const c = $('grid').classList; c.remove('deal'); void $('grid').offsetWidth; c.add('deal');
+  clearTimeout(dealT); dealT = setTimeout(() => c.remove('deal'), 420);
 }
 function togglePause() {
   const g = G();
   if (!g || g.done || busy) return;
-  paused = !paused; syncClock(); render();
+  paused = !paused; syncClock();
+  if (paused && !fast && !RM.matches) {                     // the cover comes up over the digits, and then they go
+    $('pauseCover').hidden = false; $('grid').setAttribute('aria-hidden', 'true');
+    renderPause(); setTimeout(() => { $('grid').removeAttribute('aria-hidden'); if (paused) render(); }, 160); rest(); return;
+  }
+  render(); if (!paused) deal0();
+}
+// the digits come back all at once, softly
+function deal0() { if (fast || RM.matches) return; $('grid').animate([{ opacity: .35 }, { opacity: 1 }], { duration: 150 }); }
+
+// ---------- the main screen ----------
+const started = lv => { const g = S.games[lv]; return g && !g.done && (g.counted || g.elapsed >= 1000) ? g : null; };
+const slots = {};
+// the garden of one level in the window, drawn when it is first needed and again for another size or look
+function slot(lv) {
+  const el = slots[lv], d = Math.round($('views').clientWidth), key = d + S.theme;
+  if (!d || el._key === key) return;
+  el._key = key; el.innerHTML = Garden.view(S.theme, lv, Garden.round(d, S.theme));
+}
+let lastPick = null, slideT = 0;
+function renderHome() {
+  const i = E.ORDER.indexOf(pick), g = started(pick), best = S.stats[pick].best, name = L(pick).name;
+  setText($('homeSay'), homeNote || (matchMedia('(hover:hover)').matches ? '' : 'Swipe to choose'));
+  $('homeSay').classList.toggle('told', !!homeNote);
+  setText($('homeLv'), name);
+  setText($('homeLine'), spoken(pick) + (best == null ? '' : ', best ' + E.fmtTime(best)));
+  fitVal($('homeLine'));
+  setText($('play').querySelector('span'), g ? 'Carry on, ' + E.fmtTime(g.elapsed) : 'Play');
+  setText($('homeNew'), `New ${name} puzzle`);
+  $('homeNew').classList.toggle('none', !g);
+  $('prev').disabled = i === 0; $('next').disabled = i === 3;
+  document.querySelectorAll('#dots button').forEach((b, k) => { b.setAttribute('aria-checked', String(k === i)); b.tabIndex = k === i ? 0 : -1; });
+  if (home) { slot(pick); if (ringOf !== S.theme) { ringOf = S.theme; $('ring').innerHTML = Garden.frame(S.theme); } }
+  if (lastPick !== pick) {
+    lastPick = pick; $('track').style.transform = `translateX(${-100 * i}%)`;
+    clearTimeout(slideT); slideT = setTimeout(settle, fast || RM.matches ? 0 : 440);
+  }
+}
+let ringOf = null;
+// only the garden in the window is drawn and moves; the others wait unseen
+function settle() { for (const lv of E.ORDER) slots[lv].hidden = lv !== pick; }
+function showSlots() { for (const lv of E.ORDER) { slots[lv].hidden = false; slot(lv); } }
+function choose(i) {
+  const lv = E.ORDER[Math.max(0, Math.min(3, i))];
+  if (lv === pick) return;
+  const el = slots[lv]; el.hidden = false; slot(lv);
+  pick = lv; homeNote = ''; renderHome();
+}
+function buildHome() {
+  $('track').innerHTML = E.ORDER.map((lv, i) => `<div class="garden" data-lv="${lv}" style="left:${i * 100}%" hidden></div>`).join('');
+  document.querySelectorAll('#track .garden').forEach(x => { slots[x.dataset.lv] = x; });
+  $('dots').innerHTML = E.ORDER.map(lv => `<button role="radio" data-lv="${lv}" aria-label="${L(lv).name}, ${spoken(lv)}"><i></i></button>`).join('');
+  document.head.append(Object.assign(document.createElement('style'), { textContent: Garden.css() }));
+}
+// a swipe anywhere above the buttons moves the view along with the finger
+let drag = null;
+function dragStart(e) {
+  if (e.button || !$('homeAsk').hidden || e.target.closest('button')) return;
+  drag = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false };
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.on) {
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+    drag.on = true; clearTimeout(slideT); showSlots(); $('track').classList.add('drag'); try { $('homeIn').setPointerCapture(e.pointerId); } catch {}
+  }
+  const w = $('views').clientWidth, i = E.ORDER.indexOf(pick), end = (i === 0 && dx > 0) || (i === 3 && dx < 0);
+  drag.dx = dx; $('track').style.transform = `translateX(${-i * w + Math.max(-w, Math.min(w, end ? dx * .25 : dx))}px)`;
+}
+function dragEnd(e) {
+  const d = drag; drag = null;
+  if (!d || !d.on || e.pointerId !== d.id) return;
+  const w = $('views').clientWidth, i = E.ORDER.indexOf(pick), quick = performance.now() - d.t < 350;
+  void $('track').offsetWidth; $('track').classList.remove('drag');
+  const to = e.type === 'pointercancel' ? i : Math.abs(d.dx) > (quick ? 24 : w * .3) ? Math.max(0, Math.min(3, i - Math.sign(d.dx))) : i;
+  lastPick = null; if (to === i) renderHome(); else choose(to);
+}
+// Play and Carry on: the saved puzzle of the level in the window, or a new one
+function play() {
+  const lv = pick, g = S.games[lv];
+  homeNote = '';
+  if (g && !g.done) {
+    const p = E.decode(g.puzzle);
+    if (E.count(p, 2) === 1) {
+      leaveHome(); making++; busy = false; swapped = true;    // one still being made for another level is no longer wanted
+      S.level = lv; PZ = p; SOL = E.solve(p); paused = false; celebrating = false;
+      save(); render(); deal(); placeScene(); syncClock(); return;
+    }
+    delete S.games[lv]; leaveHome(); return newGame(lv, 'The saved puzzle could not be read');
+  }
+  leaveHome(); newGame(lv);
+}
+function leaveHome() { home = false; $('home').hidden = true; $('app').hidden = false; syncBack(); }
+function goHome() {
+  syncClock();
+  if (runFrom != null) { G().elapsed += performance.now() - runFrom; runFrom = null; }
+  home = true; paused = false; celebrating = false; $('shine').classList.remove('on');
+  $('pauseCover').hidden = true; $('app').hidden = true; $('scene').hidden = true; $('home').hidden = false;
+  pick = S.level; lastPick = null; save();
+  $('track').classList.add('drag'); renderHome(); settle(); void $('track').offsetWidth; $('track').classList.remove('drag');
+  statusBar(topColour()); rest(); syncBack(); fitName(); $('play').focus({ preventScroll: true });
+}
+function ask(on) {
+  const g = started(pick), name = L(pick).name;
+  $('homeAsk').hidden = !on; $('homeIn').inert = on;
+  if (on) { $('askTitle').textContent = `New ${name} puzzle?`; $('askText').textContent = `Your puzzle, ${E.fmtTime(g.elapsed)} so far, will be gone.`; $('askNo').focus(); }
+  else $('homeNew').focus();
+  syncBack();
+}
+
+// ---------- the garden behind the board ----------
+let sceneKey = '';
+function placeScene() {
+  const on = !home && S.opts.garden;
+  $('scene').hidden = !on;
+  statusBar(menuOpen() ? menuTop() : topColour());
+  if (!on) return;
+  const r = q => document.querySelector(q).getBoundingClientRect(), b = r('#board'), w = innerWidth, h = innerHeight, side = r('#keys').right < b.left + 1;
+  const g = { barBottom: Math.round(r('#bar').bottom), boardTop: Math.round(b.top), boardBottom: Math.round(b.bottom), keysTop: Math.round(r('#keys').top), left: Math.round(Math.min(b.left, r('#bar').left)), right: Math.round(b.right), side };
+  const key = [S.theme, S.level, w, h, ...Object.values(g)].join();
+  if (key === sceneKey) return;
+  sceneKey = key; $('behind').innerHTML = Garden.view(S.theme, S.level, Garden.behind(w, h, g, S.theme));
+}
+// nothing moves while nobody can see it, or while the game waits
+function rest() { document.documentElement.classList.toggle('rest', menuOpen() || document.hidden || paused); }
+// the colour at the very top of what is on screen
+function topColour() {
+  if (home) return cssVar('--wall0');
+  if (!S.opts.garden) return THEME_BG[S.theme];
+  const wide = matchMedia('(orientation:landscape)').matches, v = cssVar('--veil'), a = wide ? .45 : .8, all = parseFloat(cssVar('--dim-by')) / 100;
+  return Garden.mixed(Garden.mixed(Garden.top(S.theme, S.level), v, all), v, a);
 }
 
 // ---------- menu ----------
-let menuLevel = S.level;
+let openTab = 'play';
 // labelled numbers side by side: the value big, its label under it
 const tiles = list => '<dl class="tiles">' + list.map(([label, v]) => `<div><dt>${label}</dt><dd${/^[A-Z]/.test(v) ? ' class="word"' : ''}>${v}</dd></div>`).join('') + '</dl>';
 const PREVIEW = ['5.467891.', '67.195.48', '1.83.2567'];   // the sample board in Look: the 5 in the middle row is picked
 function renderMenu() {
-  const g = busy ? null : G();                           // while a puzzle is being made, the last one is no longer in play
-  const filled = g ? g.vals.filter(v => v > 0).length : 0;   // every digit on the board, the givens too
-  $('nowPlaying').innerHTML = g
-    ? `<dl class="nowtop"><div><dt>Level</dt><dd>${L(g.level).name}</dd></div><div><dt>Puzzle number</dt><dd>${E.serial(g.level, g.seed)}</dd></div></dl>`
-      + `<div class="prog" aria-hidden="true"><i style="width:${filled / 81 * 100}%"></i></div>`
-      + tiles([[g.done ? 'Solved in' : 'Time', E.fmtTime(g.done ? g.elapsed : elapsed())], ['Cells filled', filled + '/81'], ['Hints', g.hints], ['Mistakes', S.opts.check ? g.mistakes : 'Check off']])
-    : `<p>${busy ? 'Making your puzzle\u2026' : 'No puzzle in play'}</p>`;
-  document.querySelectorAll('.lvlopt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lv === menuLevel)));
-  const ml = L(menuLevel);
-  $('lvlNote').innerHTML = `<b>${ml.name} needs</b> ${ml.says}.`;
-  $('newGame').textContent = `New ${ml.name} puzzle`;
-  document.querySelectorAll('.webonly').forEach(x => { x.hidden = !!window.Capacitor; });   // the Android app does not offer itself
+  // only the page that is open is filled in; showTab does the next one
+  const on = openTab, g = busy ? null : G();
+  if (on === 'play') {
+    $('playing').hidden = home;
+    const filled = g ? g.vals.filter(v => v > 0).length : 0;   // every digit on the board, the ones to start with too
+    setText($('nowTitle'), g && g.done ? 'Last puzzle' : 'Now playing');
+    $('nowPlaying').innerHTML = g
+      ? `<dl class="nowtop"><div><dt>Level</dt><dd>${L(g.level).name}</dd></div><div><dt>Puzzle number</dt><dd>${E.serial(g.level, g.seed)}</dd></div></dl>`
+        + (g.done ? '<div class="nobar"></div>' : `<div class="prog" aria-hidden="true"><i style="width:${filled / 81 * 100}%"></i></div>`)
+        + tiles([[g.done ? 'Solved in' : 'Time', E.fmtTime(g.done ? g.elapsed : elapsed())], ['Cells filled', filled + '/81'], ['Hints', g.hints], ['Mistakes', S.opts.check ? g.mistakes : 'Not checked']])
+      : `<p>${busy ? 'Making your puzzle\u2026' : 'No puzzle in play'}</p>`;
   $('optCheck').setAttribute('aria-checked', String(S.opts.check));
   $('optCheckNote').textContent = S.opts.check
-    ? 'On: digits that differ from the solution turn red, and each one you place is counted as a mistake.'
-    : 'Off: your digits are not compared with the solution. Only clashes (a digit twice in a row, column or box) are marked.';
+    ? 'Wrong digits turn red, and are counted.'
+    : 'Only a digit twice in a row, column or box is marked.';
   $('optAuto').setAttribute('aria-checked', String(S.opts.auto));
+    const lv = home ? pick : S.level, rec = S.stats[lv];
+    $('recTitle').textContent = `Your ${L(lv).name} record`;
+    $('recTiles').innerHTML = tiles([['Played', rec.played], ['Solved', rec.solved], ['Best, no hints', rec.best == null ? '\u2014' : E.fmtTime(rec.best)]]);
+  }
+  if (on === 'look') {
+  $('optGarden').setAttribute('aria-checked', String(S.opts.garden));
   $('optSame').setAttribute('aria-checked', String(S.opts.same));
   $('optPeers').setAttribute('aria-checked', String(S.opts.peers));
   document.querySelectorAll('.themeopt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.look === S.theme)));
@@ -454,10 +605,8 @@ function renderMenu() {
     const cls = sel ? 'sel' : S.opts.same && v === '5' ? 'same' : S.opts.peers && (r === 1 || c === 5 || b === 1) ? 'peer' : '';
     return `<i class="${cls}">${v === '.' ? '' : v}</i>`;
   }).join('')).join('') + '</div>').join('');
-  // stats
-  const rec = S.stats[menuLevel];
-  $('recTitle').textContent = `Your ${ml.name} record`;
-  $('recTiles').innerHTML = tiles([['Played', rec.played], ['Solved', rec.solved], ['Best, no hints', rec.best == null ? '\u2014' : E.fmtTime(rec.best)]]);
+  }
+  if (on !== 'stats' && on !== 'more') return;
   let tp = 0, ts = 0, th = 0;
   const rows = E.ORDER.map(lv => {
     const x = S.stats[lv]; tp += x.played; ts += x.solved; th += x.hints;
@@ -465,17 +614,18 @@ function renderMenu() {
   });
   $('statsTable').innerHTML = '<tr><th>Level</th><th>Played</th><th>Solved</th><th>Best<br>no hints</th><th>Hints</th></tr>' + rows.join('');
   $('allTiles').innerHTML = tiles([['Played', tp], ['Solved', ts], ['Hints used', th]]);
-  $('statNote').textContent = `${tp} ${tp === 1 ? 'puzzle' : 'puzzles'} played, ${ts} solved. Resetting sets every level back to zero and clears best times; the puzzle in play stays.`;
+  $('statNote').textContent = `${tp} ${tp === 1 ? 'puzzle' : 'puzzles'} played, ${ts} solved. Your puzzles stay when you reset.`;
+  document.querySelectorAll('.webonly').forEach(x => { x.hidden = !!window.Capacitor; });   // the Android app does not offer itself
 }
 function buildStatic() {
-  $('lvlOpts').innerHTML = E.ORDER.map(lv => `<button class="theme lvlopt" data-lv="${lv}" aria-pressed="false"><b>${L(lv).name}</b><small>${L(lv).givens[0]}\u2013${L(lv).givens[1]} givens</small></button>`).join('');
-  $('lvlTable').innerHTML = '<tr><th>Level</th><th>Givens</th><th>What the solve needs</th></tr>'
-    + E.ORDER.map(lv => `<tr><td>${L(lv).name}</td><td>${L(lv).givens[0]}\u2013${L(lv).givens[1]}</td><td>${L(lv).says[0].toUpperCase() + L(lv).says.slice(1)}</td></tr>`).join('');
+  $('lvlTable').innerHTML = '<tr><th>Level</th><th>Numbers</th><th>Hardest step</th></tr>'
+    + E.ORDER.map(lv => `<tr><td>${L(lv).name}</td><td>${L(lv).givens[0]}\u2013${L(lv).givens[1]}</td><td>${{ easy: 'Only one digit fits', medium: 'Pointing or claiming', hard: 'Pairs or triples', expert: 'X-Wing, Swordfish or XY-Wing' }[lv]}</td></tr>`).join('');
 }
 const mtabs = [...document.querySelectorAll('.mtab')];
 function showTab(id, focus) {
   for (const b of mtabs) { const on = b.dataset.tab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }
   document.querySelectorAll('.mpanel').forEach(p => { p.hidden = p.id !== 'tab-' + id; });
+  openTab = id; renderMenu();
   $('menu').querySelector('.sheet').scrollTop = 0;
 }
 mtabs.forEach((b, i) => {
@@ -486,22 +636,18 @@ mtabs.forEach((b, i) => {
     e.preventDefault(); showTab(mtabs[(k + mtabs.length) % mtabs.length].dataset.tab, true);
   });
 });
-function confirmNew(on) {
-  $('newGame').hidden = on; $('newConfirm').hidden = !on;
-  if (on) $('newAsk').textContent = `Leave this ${L(G().level).name} puzzle? It stays counted as played, not solved, and you can\u2019t come back to it.`;
-  if (on) for (const b of [$('newNo'), $('newYes')]) fitVal(b, true);
-}
 function confirmStats(on) {
   $('statReset').hidden = on; $('statConfirm').hidden = !on;
-  if (on) $('statAsk').textContent = 'Reset all statistics to zero, best times included? This can\u2019t be undone.';
+  if (on) $('statAsk').textContent = 'Every count and best time goes back to zero. This can\u2019t be undone.';
 }
 function applyTheme() {
   document.documentElement.dataset.theme = S.theme;
-  statusBar($('menu').open ? menuTop() : THEME_BG[S.theme]);   // a look picked inside the Menu colours the Menu's top
+  if (home) renderHome(); else placeScene();
+  statusBar($('menu').open ? menuTop() : topColour());   // a look picked inside the Menu colours the Menu's top
 }
 // the Menu fills an upright phone, so the status bar takes the Menu's own colour; over a wider screen it sits on the dark layer, black at the top
 const MENU_FULL = matchMedia('(max-width:600px) and (orientation:portrait)');
-function menuTop() { return MENU_FULL.matches ? getComputedStyle(document.documentElement).getPropertyValue('--rail').trim() : '#000000'; }
+function menuTop() { return MENU_FULL.matches ? cssVar('--rail') : '#000000'; }
 MENU_FULL.addEventListener('change', () => { if ($('menu').open) statusBar(menuTop()); });
 // the phone's status bar (clock, battery) takes the colour at the top of what is on screen
 function statusBar(c) { document.querySelector('meta[name=theme-color]').content = c; }
@@ -509,32 +655,49 @@ function statusBar(c) { document.querySelector('meta[name=theme-color]').content
 // ---------- wiring ----------
 buildGrid();
 buildStatic();
+buildHome();
 applyTheme();
 $('grid').addEventListener('pointerdown', e => { const c = e.target.closest('.cell'); if (c) { e.preventDefault(); select(+c.dataset.i); } });
 $('grid').addEventListener('click', e => { const c = e.target.closest('.cell'); if (c && G() && G().sel !== +c.dataset.i) select(+c.dataset.i); });
 $('pad').addEventListener('click', e => { const b = e.target.closest('.dig'); if (b) digit(+b.dataset.d); });
 $('undo').onclick = undo;
 $('erase').onclick = erase;
-$('notes').onclick = () => { S.notes = !S.notes; save(); render(); };
+$('grid').addEventListener('focusin', e => { const c = e.target.closest('.cell'); if (c && c.matches(':focus-visible') && G() && G().sel !== +c.dataset.i) select(+c.dataset.i); });
+function switchNotes() { S.notes = !S.notes; note = S.notes ? 'Notes on' : ''; saveSoon(); render(); }
+$('notes').onclick = switchNotes;
 $('hint').onclick = hint;
 $('pauseBtn').onclick = togglePause;
 $('resume').onclick = togglePause;
-$('doneLevels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) newGame(b.dataset.lv); });
-$('menuBtn').onclick = () => { menuLevel = G() && !G().done && !busy ? G().level : S.level; confirmNew(false); confirmStats(false); renderMenu(); showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); syncBack(); };
+$('doneNext').onclick = () => newGame(S.level);
+$('doneHome').onclick = goHome;
+$('play').onclick = play;
+$('homeNew').onclick = () => ask(true);
+$('askNo').onclick = () => ask(false);
+$('askYes').onclick = () => { ask(false); homeNote = ''; leaveHome(); newGame(pick); };
+$('homeAsk').addEventListener('click', e => { if (e.target === $('homeAsk')) ask(false); });
+$('prev').onclick = () => choose(E.ORDER.indexOf(pick) - 1);
+$('next').onclick = () => choose(E.ORDER.indexOf(pick) + 1);
+$('dots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(E.ORDER.indexOf(b.dataset.lv)); });
+$('homeIn').addEventListener('pointerdown', dragStart);
+for (const [t, f] of [['pointermove', dragMove], ['pointerup', dragEnd], ['pointercancel', dragEnd]]) $('homeIn').addEventListener(t, f);
+function openMenu() { confirmStats(false); openTab = 'play'; showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); rest(); syncBack(); }
+$('menuBtn').onclick = $('homeMenu').onclick = openMenu;
+$('toHome').onclick = () => { shutMenu(); goHome(); };
 // after the Menu: the status bar back to the top of the page, the clock on. Run at once by the Menu's own buttons, and by the close event for Escape
 // (which fires later, and not at all in a page the browser is not drawing); running twice is harmless
-function menuClosed() { if (cel.hidden) statusBar(THEME_BG[S.theme]); syncClock(); render(); syncBack(); }
-// back and Escape go one step back: a question in the Menu first, then the Menu or the win screen, and only then out of the game.
-// The Android app sends its back button the same way (app/native.js: a cancel event to the Menu, a tap to the win screen)
+function menuClosed() { if (home) { renderHome(); statusBar(topColour()); rest(); } else { render(); placeScene(); } syncClock(); syncBack(); }
+// back and Escape go one step back: a question first, then the Menu, then from the puzzle to the main screen, and only then out of the game.
+// The Android app sends its back button the same way (app/native.js: a cancel event to the Menu, else gameBack)
 function dropQuestion() {
   const open = id => $(id).getClientRects().length > 0;     // one left open in another tab doesn't count
-  if (open('newConfirm')) { confirmNew(false); $('newGame').focus(); return true; }
   if (open('statConfirm')) { confirmStats(false); $('statReset').focus(); return true; }
   return false;
 }
 $('menu').addEventListener('cancel', e => { if (dropQuestion()) e.preventDefault(); });
-// in a browser: one history entry while the Menu or the win screen is open, for back to take
-const somethingOpen = () => menuOpen() || !cel.hidden, hasEntry = () => !!(history.state && history.state.over);
+// one step back outside the Menu; false: nothing left to close
+window.gameBack = () => { if (!$('homeAsk').hidden) ask(false); else if (!home) goHome(); else return false; return true; };
+// in a browser: one history entry while there is anything to go back from
+const somethingOpen = () => menuOpen() || !home || !$('homeAsk').hidden, hasEntry = () => !!(history.state && history.state.over);
 let dropping = false;                                       // the entry is being taken away by the game itself
 function syncBack() {
   if (window.Capacitor || dropping) return;
@@ -544,40 +707,40 @@ function syncBack() {
 addEventListener('popstate', () => {
   if (dropping) dropping = false;
   else if (menuOpen()) { if (!dropQuestion()) shutMenu(); }
-  else if (!cel.hidden) cel.onclick?.();
+  else window.gameBack();
   syncBack();                                               // still something open: the next back needs an entry too
 });
 function shutMenu() { $('menu').close(); menuClosed(); }
 $('menuClose').onclick = shutMenu;
 $('menu').addEventListener('close', menuClosed);
 $('menu').addEventListener('click', e => { if (e.target === $('menu')) shutMenu(); });
-$('lvlOpts').addEventListener('click', e => { const b = e.target.closest('.lvlopt'); if (b) { menuLevel = b.dataset.lv; confirmNew(false); renderMenu(); } });
-$('newGame').onclick = () => {
-  const g = G();
-  if (g && !g.done && g.counted && !busy) { confirmNew(true); $('newYes').focus(); return; }
-  shutMenu(); newGame(menuLevel);
-};
-$('newNo').onclick = () => confirmNew(false);
-$('newYes').onclick = () => { confirmNew(false); shutMenu(); newGame(menuLevel); };
-const toggle = k => () => { S.opts[k] = !S.opts[k]; save(); renderMenu(); render(); };
+const toggle = k => () => { S.opts[k] = !S.opts[k]; save(); renderMenu(); if (!home) { render(); placeScene(); } };
 $('optCheck').onclick = toggle('check');
 $('optAuto').onclick = toggle('auto');
 $('optSame').onclick = toggle('same');
 $('optPeers').onclick = toggle('peers');
+$('optGarden').onclick = toggle('garden');
 document.querySelectorAll('.themeopt').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.look; save(); applyTheme(); renderMenu(); }));
 $('statReset').onclick = () => { confirmStats(true); $('statYes').focus(); };
 $('statNo').onclick = () => confirmStats(false);
 $('statYes').onclick = () => {
   for (const lv of E.ORDER) S.stats[lv] = blank();
-  // the puzzle in play is not counted again unless it gets a new first move
-  if (G() && G().counted && !G().done) S.stats[G().level].played = 1;
+  // puzzles you have started stay, and stay counted
+  const kept = E.ORDER.filter(lv => { const g = S.games[lv]; return g && g.counted && !g.done; });
+  for (const lv of kept) S.stats[lv].played = 1;
   save(); confirmStats(false); renderMenu();
-  $('statNote').textContent = 'Statistics reset.' + (G() && G().counted && !G().done ? ' The puzzle in play counts as 1 played.' : '');
+  $('statNote').textContent = 'Statistics reset.' + (kept.length ? ` ${plural(kept.length, 'started puzzle')} still ${kept.length === 1 ? 'counts' : 'count'} as played.` : '');
 };
 document.addEventListener('pointerup', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.pointerType !== '') setTimeout(() => b.blur(), 0); });
 addEventListener('keydown', e => {
   if (menuOpen()) return;
   const k = e.key, g = G();
+  if (home) {
+    if (!$('homeAsk').hidden) { if (k === 'Escape') { e.preventDefault(); ask(false); } return; }
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[k];
+    if (d && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const f = $('dots').contains(document.activeElement); choose(E.ORDER.indexOf(pick) + d); if (f) $('dots').querySelector('[aria-checked=true]').focus(); }
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[1-9]$/.test(k)) { e.preventDefault(); return digit(+k); }
@@ -591,129 +754,25 @@ addEventListener('keydown', e => {
   }
   const lk = k.toLowerCase();
   if (k === 'Backspace' || k === 'Delete' || k === '0') { e.preventDefault(); return erase(); }
-  if (lk === 'n') { e.preventDefault(); if (g && !g.done && !paused) { S.notes = !S.notes; save(); render(); } return; }
+  if (lk === 'n') { e.preventDefault(); if (g && !g.done && !paused && !busy) switchNotes(); return; }
   if (lk === 'z' || lk === 'u') { e.preventDefault(); return undo(); }
   if (lk === 'h') { e.preventDefault(); return hint(); }
   if (lk === 'p') { e.preventDefault(); return togglePause(); }
-  if (k === 'Escape' && g && g.sel >= 0) { g.sel = -1; save(); render(); }
+  if (k === 'Escape') { e.preventDefault(); if (g && g.sel >= 0) { g.sel = -1; saveSoon(); render(); document.activeElement?.blur?.(); } else window.gameBack(); }
 });
-new ResizeObserver(() => { fitMsg(true); fitAll(true); }).observe($('app'));
+// a font is fetched when the first text in it shows, which for the board is after Play
+document.fonts?.addEventListener?.('loadingdone', () => { fitMsg(true); fitAll(true); });
+{ const ro = new ResizeObserver(() => { fitMsg(true); fitAll(true); placeScene(); }); ro.observe($('app')); ro.observe($('tools')); }   // the keys' column can change alone: a bar at one side
+new ResizeObserver(() => { fitName(); fitVal($('homeLine'), true); if (home && $('views').clientWidth) slot(pick); }).observe($('home'));
+matchMedia('(orientation:landscape)').addEventListener('change', () => { if (!menuOpen()) statusBar(topColour()); });
 
-if (S.g) {
-  if (!S.g.done && S.g.counted && !note) note = `Puzzle restored: ${L(S.g.level).name}, ${E.fmtTime(S.g.elapsed)} on the clock`;
-  render();
-} else { const why = note; note = ''; newGame(S.level, why); }
+$('home').hidden = false;
+renderHome(); settle();
 document.fonts?.ready.then(() => { fitMsg(true); fitAll(true); });
 
-// ---------- celebration: a full-screen moment for something big, in the style of the slot's big wins ----------
-// celebrate({ title, line, amount, text, sub, art, rc, grad, shadow, coins, sound, quiet }) shows it; a tap closes it once the amount has landed.
-// amount (a number) counts up as +x.xx with the clink of chips; or text is shown as it is. Static with reduced motion.
-const cel = document.createElement('div');
-cel.id = 'cel'; cel.hidden = true;
-cel.setAttribute('role', 'dialog'); cel.setAttribute('aria-modal', 'true'); cel.setAttribute('aria-labelledby', 'celTitle'); cel.setAttribute('aria-describedby', 'celLine celAmt celSub');
-cel.innerHTML = '<div class="rays" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div class="box"><div class="art" aria-hidden="true"></div><h2 id="celTitle"></h2><p id="celLine"></p><p id="celAmt"></p><p id="celSub"></p><p class="hint">Tap to continue</p></div>';
-document.body.append(cel);
-let warmT = 0, touched = -1e9;                            // when the player last touched the game
-for (const t of ['pointerdown', 'click', 'keydown']) addEventListener(t, () => { touched = performance.now(); }, true);
-const warmEnd = () => { clearTimeout(warmT); if (cel.classList.contains('warm')) { cel.classList.remove('warm', 'in'); cel.removeAttribute('aria-hidden'); } };
-// the win screen's effects, drawn once ahead at 1% while the game waits: the browser prepares them then, not as the first win opens.
-// Preparing them stops a slow phone for a moment too, so it waits until nothing was touched for 2 s
-function warmWin() {
-  if (fast || !cel.hidden) return;
-  if (busy || menuOpen() || document.hidden || celebrating || performance.now() - touched < 2000) { setTimeout(warmWin, 1000); return; }
-  cel.style.setProperty('--rc', JADE_CEL.rc); cel.style.setProperty('--grad', JADE_CEL.grad); cel.style.setProperty('--tsh', JADE_CEL.shadow);
-  cel.querySelector('.art').innerHTML = JADE_ART; cel.querySelector('#celTitle').textContent = 'Solved!'; cel.querySelector('#celAmt').textContent = '0:00';
-  const cv = cel.querySelector('canvas'); cv.width = cv.height = 0;
-  cel.setAttribute('aria-hidden', 'true'); cel.classList.add('warm', 'in'); warmT = setTimeout(warmEnd, 450);
-}
-document.fonts?.ready.then(() => setTimeout(warmWin, 1300));   // once per visit; a win before that simply does without
-function celebrate(o) {
-  warmEnd();
-  const q = s => cel.querySelector(s), amt = q('#celAmt');
-  cel.style.setProperty('--rc', o.rc);
-  if (o.grad) cel.style.setProperty('--grad', o.grad); else cel.style.removeProperty('--grad');
-  if (o.shadow) cel.style.setProperty('--tsh', o.shadow); else cel.style.removeProperty('--tsh');
-  q('.art').innerHTML = o.art || '';
-  q('#celTitle').textContent = o.title; q('#celLine').textContent = o.line || '';
-  q('#celSub').replaceChildren(...(o.sub || []).map(t => Object.assign(document.createElement('span'), { textContent: t })));
-  const final = o.amount != null ? '+' + fmt(o.amount) : o.text || '';
-  cel.dataset.quiet = o.quiet ? '1' : '';
-  cel.hidden = false; syncBack(); statusBar('#000000'); cel.classList.remove('in', 'pulse'); void cel.offsetWidth; if (!CEL_FAST()) cel.classList.add('in');   // tests see it settled
-  // the title and the amount keep to one line (smaller if they must); the small lines may wrap, but balanced, so no word is left alone
-  celFit(q('#celTitle')); amt.textContent = final; celFit(amt);
-  celNoLone(q('#celLine')); q('#celSub').querySelectorAll('span').forEach(celNoLone);
-  const calm = CEL_FAST() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cv = q('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
-  const N = !o.coins || CEL_FAST() ? 0 : calm ? 12 : o.coins;
-  // no coins: the canvas is left empty at no size. A full-screen bitmap made and cleared while the screen first paints cost up to 200 ms here
-  if (!N) cv.width = cv.height = 0;
-  const ctx = cv.getContext('2d'), W = N ? (cv.width = innerWidth * dpr) : 0, H = N ? (cv.height = innerHeight * dpr) : 0;
-  const coins = Array.from({ length: N }, () => ({ x: Math.random() * W, y: calm ? Math.random() * H : -Math.random() * H * 1.2, vx: (Math.random() - .5) * 2 * dpr, vy: (2 + Math.random() * 4) * dpr, r: (8 + Math.random() * 8) * dpr, a: Math.random() * 6.28, va: .05 + Math.random() * .15 }));
-  let alive = true;
-  const draw = () => {
-    if (!alive) return;
-    ctx.clearRect(0, 0, W, H);
-    for (const c of coins) {
-      if (!calm) { c.vy += .12 * dpr; c.x += c.vx; c.y += c.vy; c.a += c.va; if (c.y - c.r > H) { c.y = -c.r * 2; c.vy = (2 + Math.random() * 3) * dpr; c.x = Math.random() * W; } }
-      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(Math.abs(Math.cos(c.a)) * .9 + .1, 1);
-      const g = ctx.createRadialGradient(-c.r * .3, -c.r * .3, c.r * .1, 0, 0, c.r); g.addColorStop(0, '#fff6b8'); g.addColorStop(.5, '#ffc21a'); g.addColorStop(1, '#a85a00');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#7a3f00'; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, c.r * .62, 0, 6.283); ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 1.2 * dpr; ctx.stroke(); ctx.restore();
-    }
-    if (!calm) requestAnimationFrame(draw);
-  };
-  if (N) draw();
-  let counting = o.amount > 0 && !calm, pos = 0, rate = 1 / (o.ms || 1800), last = 0, lastChip = 0, shownAt = 0;
-  const landed = () => { counting = false; amt.textContent = final; shownAt = performance.now(); cel.classList.remove('pulse'); void cel.offsetWidth; cel.classList.add('pulse'); };
-  const step = now => {
-    if (!counting || !alive) return;
-    pos = Math.min(1, pos + (now - last) * rate); last = now;
-    amt.textContent = '+' + fmt(o.amount * (1 - Math.pow(1 - pos, 3)));
-    if (now - lastChip > 200) { CEL_TICK(); lastChip = now; }
-    if (pos < 1) requestAnimationFrame(step); else landed();
-  };
-  if (counting) { amt.textContent = '+' + fmt(0); setTimeout(() => { last = performance.now(); requestAnimationFrame(step); }, 450); }
-  else landed();
-  if (o.sound && !CEL_FAST()) setTimeout(o.sound, 120);
-  return new Promise(done => {
-    const tap = () => {
-      if (counting) { rate = Math.max(rate, (1 - pos) / 600); return; }
-      if (!CEL_FAST() && performance.now() - shownAt < 700) return;   // the result stays up a moment before a tap can close it
-      alive = false; cel.hidden = true; syncBack(); statusBar(THEME_BG[S.theme]); cel.onclick = null; removeEventListener('keydown', key, true); done();
-    };
-    const key = e => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); tap(); } };
-    cel.onclick = tap; addEventListener('keydown', key, true);
-  });
-}
-// the words of an element, counted per line they sit on
-function celRows(x) {
-  const out = new Map(), tw = document.createTreeWalker(x, NodeFilter.SHOW_TEXT), rg = document.createRange();
-  for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(/\S+/g)) {
-    rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
-    const top = Math.round(rg.getClientRects()[0]?.top / 4); out.set(top, (out.get(top) || 0) + 1);
-  }
-  return [...out.values()];
-}
-// a small line may wrap, but no word is left on a line alone: if one would be, the line gets a little smaller
-function celNoLone(x) {
-  x.style.fontSize = '';
-  let fs = parseFloat(getComputedStyle(x).fontSize), k = 0;
-  const bad = () => { const r = celRows(x), w = r.reduce((a, b) => a + b, 0); return w > 1 && r.some(n => n < 2); };
-  while (bad() && fs > 9 && k++ < 40) { drawAt(x, fs -= .5); }
-}
-// the title keeps to one line: smaller if it must
-function celFit(t, min = 16) {
-  t.style.fontSize = '';
-  let fs = parseFloat(getComputedStyle(t).fontSize), k = 0;
-  while (t.scrollWidth > t.clientWidth + .5 && fs > min && k++ < 80) { drawAt(t, fs -= .5); }
-}
-const JADE_CEL = { rc: '#5fe0a8', grad: 'linear-gradient(#f2fff8,#a8f5cf 45%,#2fc489 80%,#0d6b47)', shadow: 'drop-shadow(0 4px 0 #053a26) drop-shadow(0 0 24px #5fe0a8aa)' };
-const CEL_FAST = () => fast, CEL_TICK = () => {}, fmt = x => x.toFixed(2);
-const JADE_ART = '<svg viewBox="0 0 64 64"><g transform="rotate(45 32 32)"><rect x="14" y="14" width="36" height="36" rx="6" fill="#2fc489"/><rect x="14" y="14" width="36" height="36" rx="6" fill="none" stroke="#c9ffe6" stroke-width="2.5"/><path d="M26 14v36M38 14v36M14 26h36M14 38h36" stroke="#0d6b47" stroke-width="2"/></g><path d="M22 33l7 7 14-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 syncBack();                                                 // a reload with the Menu open leaves an entry behind
 if (TEST) window.__jl = {
-  celebrate,
-  get S() { return S; }, get busy() { return busy; }, E, save,
+  get S() { return S; }, get busy() { return busy; }, get home() { return home; }, get pick() { return pick; }, E, save, choose, goHome,
   // fast: no motion and no waiting, so a test never waits on the clock
   set fast(v) { fast = v; document.documentElement.classList.toggle('fast', !!v); },
   sol() { return SOL.slice(); },

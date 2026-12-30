@@ -9,8 +9,10 @@
  "icon-maskable-v2-512.png",
  "css/app.css",
  "css/fit.css",
+ "css/garden.css",
  "css/safe-zone.css",
  "js/app.js",
  "js/engine.js",
+ "js/garden.js",
  "js/version.js"
 ]

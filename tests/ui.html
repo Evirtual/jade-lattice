@@ -11,7 +11,7 @@ table{border-collapse:collapse;width:100%;max-width:980px}td{padding:4px 8px;bor
 </style></head><body>
 <h1>Jade Lattice &mdash; UI tests</h1>
 <p>Plays the real app in a frame through its <code>?test</code> hook, with puzzles from chosen seeds: a new game, entering digits, notes,
-undo, mistake check, hints, solving a puzzle end to end, reload, each level, keys, pause, stats reset, Look, and layout at 28 screen sizes,
+undo, mistake check, hints, solving a puzzle end to end, reload, each level, the main screen, the garden, keys, pause, stats reset, Look, and layout at 28 screen sizes,
 from a 280&times;653 folded phone and phones on their side to a 3440&times;1440 monitor (<code>?only=layout</code> runs just those). Your saved game is put back when the run ends. Serve the folder (<code>npm run serve</code>) and open <code>/tests/ui.html</code>.</p>
 <div id="sum">Running&hellip;</div>
 <table id="out"></table>
@@ -33,7 +33,8 @@ const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: got ${JSON.stringi
 const fresh = (over = {}) => JSON.stringify({ v: 1, level: 'easy', theme: 'jade', notes: false, opts: { check: false, auto: true, same: true, peers: true }, stats: {}, g: null, ...over });
 const SEED = 12345;
 
-async function open(w, h, saved = fresh(), seed = SEED) {
+// opens the game on its main screen, and unless told to stay there presses Play
+async function open(w, h, saved = fresh(), seed = SEED, stay = false) {
   frame.style.width = w + 'px'; frame.style.height = h + 'px';
   frame.style.transform = `scale(${Math.min(1, 320 / w, 460 / h)})`;
   // unload the last app first: it saves on the way out, which must not overwrite the state set here
@@ -45,15 +46,23 @@ async function open(w, h, saved = fresh(), seed = SEED) {
   W.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
   await W.document.fonts.ready;
   W.__jl.fast = true;
+  if (!stay) $('play').click();
   await idle();
 }
+// from the puzzle to the main screen, another level, and a new puzzle there
+async function newPuzzle(lv, seed) {
+  if (!W.__jl.home) W.__jl.goHome();
+  W.__jl.choose(E().ORDER.indexOf(lv)); W.__jl.seed(seed);
+  if ($('homeNew').classList.contains('none')) $('play').click(); else { $('homeNew').click(); await sleep(5); $('askYes').click(); }
+}
+const solve = async (from = 0) => { for (const i of empties().slice(from)) if (G().vals[i] !== sol()[i]) { await tap(i); await pad(sol()[i]); } await idle(); };
 async function idle(max = 15000) {
   const t = Date.now();
   await sleep(20);
   while (W.__jl.busy) { if (Date.now() - t > max) throw new Error('still busy after ' + max + 'ms'); await sleep(20); }
   await sleep(20);
 }
-const S = () => W.__jl.S, E = () => W.__jl.E, G = () => S().g;
+const S = () => W.__jl.S, E = () => W.__jl.E, G = () => S().games[S().level] || null;
 const cell = i => q(`.cell[data-i="${i}"]`);
 const tap = async i => { cell(i).dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true })); await sleep(5); };
 const pad = async d => { const b = q(`.dig[data-d="${d}"]`); ok(!b.disabled, `digit ${d} is disabled`); b.click(); await sleep(5); };
@@ -62,7 +71,7 @@ const key = async (k, o = {}) => { W.document.body.dispatchEvent(new W.KeyboardE
 const empties = () => G().vals.map((v, i) => (E().decode(G().puzzle)[i] ? -1 : i)).filter(i => i >= 0);
 const givens = () => E().decode(G().puzzle).map((v, i) => (v ? i : -1)).filter(i => i >= 0);
 const sol = () => W.__jl.sol();
-const menu = async tab => { $('menuBtn').click(); await sleep(20); if (tab) { q('#mt-' + tab).click(); await sleep(10); } };
+const menu = async tab => { $(W.__jl.home ? 'homeMenu' : 'menuBtn').click(); await sleep(20); if (tab) { q('#mt-' + tab).click(); await sleep(10); } };
 const closeMenu = async () => { $('menuClose').click(); await idle(); };
 // labelled fields as "label=value|label=value"
 const fields = id => [...$(id).querySelectorAll('dl>div')].map(d => d.querySelector('dt').textContent + '=' + d.querySelector('dd').textContent).join('|');
@@ -86,13 +95,13 @@ function checkLayout(label) {
   const d = W.document.documentElement, vw = W.innerWidth, vh = W.innerHeight;
   ok(d.scrollHeight <= vh && d.scrollWidth <= vw, `${label}: page scrolls (${d.scrollWidth}x${d.scrollHeight} in ${vw}x${vh})`);
   const view = { left: 0, top: 0, right: vw, bottom: vh };
-  const parts = ['.top', '#bar', '#stage', '#msg', '#tools', '#pad'].map(s => [s, rect(q(s))]);
+  const parts = ['#app .top', '#bar', '#stage', '#msg', '#tools', '#pad'].map(s => [s, rect(q(s))]);
   for (const [s, r] of parts) ok(inside(r, view), `${label}: ${s} leaves the screen`);
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++)
     ok(!overlap(parts[i][1], parts[j][1]), `${label}: ${parts[i][0]} overlaps ${parts[j][0]}`);
   // on its side the board is on the right and the rest in a column on the left: the column has its own centre line
   const side = W.getComputedStyle($('app')).display === 'grid';
-  const axis = mid(rect(q('.top'))), b = rect($('board')), st = rect($('stage'));
+  const axis = mid(rect(q('#app .top'))), b = rect($('board')), st = rect($('stage'));
   // the grid: square, centred, as big as its space allows
   ok(Math.abs(b.width - b.height) < 1, `${label}: grid is ${b.width.toFixed(1)}x${b.height.toFixed(1)}, not square`);
   ok(inside(b, st, 1), `${label}: grid leaves its space`);
@@ -101,15 +110,15 @@ function checkLayout(label) {
   else {
     ok(b.width / 9 >= 30, `${label}: on its side, cells only ${(b.width / 9).toFixed(1)}px`);
     ok(Math.abs(b.top - (vh - b.bottom)) <= 4, `${label}: on its side, the board is not in the middle top to bottom (${b.top.toFixed(0)} above, ${(vh - b.bottom).toFixed(0)} below)`);
-    ok(Math.abs(rect(q('.top')).left - (vw - b.right)) <= 2, `${label}: on its side, the two halves do not balance (${rect(q('.top')).left.toFixed(0)} left, ${(vw - b.right).toFixed(0)} right)`);
-    ok(rect(q('.top')).right <= b.left - 8, `${label}: on its side, the column runs into the board`);
+    ok(Math.abs(rect(q('#app .top')).left - (vw - b.right)) <= 2, `${label}: on its side, the two halves do not balance (${rect(q('#app .top')).left.toFixed(0)} left, ${(vw - b.right).toFixed(0)} right)`);
+    ok(rect(q('#app .top')).right <= b.left - 8, `${label}: on its side, the column runs into the board`);
   }
   ok(Math.abs((b.top + b.bottom) / 2 - (st.top + st.bottom) / 2) <= 1.5, `${label}: grid not centred in its space`);
   for (const s of side ? ['#bar', '#tools', '#pad', '#msg span'] : ['#bar', '#board', '#tools', '#pad', '#msg span'])
     ok(Math.abs(mid(rect(q(s))) - axis) <= 1.5, `${label}: ${s} is ${(mid(rect(q(s))) - axis).toFixed(1)}px off the centre line`);
-  { const tt = W.document.querySelector('.brand>span').getBoundingClientRect(), tp = W.document.querySelector('.top').getBoundingClientRect(), off = (tt.left + tt.right) / 2 - (tp.left + tp.right) / 2;
+  { const tt = q('#app .brand>span').getBoundingClientRect(), tp = q('#app .top').getBoundingClientRect(), off = (tt.left + tt.right) / 2 - (tp.left + tp.right) / 2;
     ok(Math.abs(off) <= 1.5, `${label}: the title is ${off.toFixed(1)}px off the middle of the header`);
-    for (const b of W.document.querySelectorAll('.top button')) if (b.offsetParent) ok(!overlap(tt, b.getBoundingClientRect()), `${label}: the title runs into #${b.id}`); }
+    for (const b of qa('#app .top button')) if (b.offsetParent) ok(!overlap(tt, b.getBoundingClientRect()), `${label}: the title runs into #${b.id}`); }
   // cells: 81, all square and the same size, inside the grid, digits and notes inside their cells
   const cs = qa('.cell').map(rect);
   eq(cs.length, 81, `${label}: cells`);
@@ -125,14 +134,15 @@ function checkLayout(label) {
     ok(e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(e.closest('#bar div, .tool, .dig')), 1), `${label}: "${e.textContent}" is cut off`);
   const m = $('msg').firstElementChild;
   ok(m.scrollHeight <= $('msg').clientHeight + 1 && m.scrollWidth <= $('msg').clientWidth, `${label}: message "${m.textContent}" is cut off`);
-  for (const e of qa('.tool, .dig, .icon')) { ok(rect(e).height >= 40, `${label}: ${e.id || e.textContent} is only ${rect(e).height.toFixed(0)}px tall`); ok(inside(rect(e), view), `${label}: ${e.id || e.textContent} off screen`); }
+  for (const e of qa('.tool, .dig, #app .icon')) { ok(rect(e).height >= 40, `${label}: ${e.id || e.textContent} is only ${rect(e).height.toFixed(0)}px tall`); ok(inside(rect(e), view), `${label}: ${e.id || e.textContent} off screen`); }
   const pd = qa('.dig').map(rect);
   const three = W.getComputedStyle($('pad')).gridTemplateColumns.split(' ').length === 3;   // narrow screens and sideways: three by three
   if (three) ok(new Set(pd.map(r => Math.round(r.top))).size === 3 && new Set(pd.map(r => Math.round(r.left))).size === 3, `${label}: digits are not three by three`);
   else ok(new Set(pd.map(r => Math.round(r.top))).size === 1, `${label}: digits are not on one row`);
   ok(pd.every(r => r.width >= 28), `${label}: a digit button is only ${Math.min(...pd.map(r => r.width)).toFixed(0)}px wide`);
-  for (const c of qa('.cover:not([hidden]) .card')) {
-    ok(inside(rect(c), b, 1), `${label}: the card leaves the grid`);
+  for (const c of qa('.cover:not([hidden]) .card, #done:not([hidden])')) {
+    if (c.id === 'done') { ok(!overlap(rect(c), b) && inside(rect(c), view), `${label}: the solved card covers the board or leaves the screen`); ok(qa('.tool,.dig').every(x => W.getComputedStyle(x).visibility === 'hidden'), `${label}: keys behind the card`); }
+    else ok(inside(rect(c), b, 1), `${label}: the card leaves the grid`);
     for (const e of c.querySelectorAll('h2, p, button, small')) if (!e.hidden) ok(e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(c), 1), `${label}: card "${e.textContent}" is cut off`);
   }
 }
@@ -142,7 +152,7 @@ function checkLayout(label) {
   // could run. Say that instead of reporting failures that aren't about the app.
   let blocked = location.protocol === 'file:' ? 'it was opened as a file' : '';
   if (!blocked) {
-    try { await open(412, 915); void W.document.body; if (!W.__jl) blocked = 'the app\u2019s ?test hook is missing'; }
+    try { await open(412, 915, fresh(), SEED, true); void W.document.body; if (!W.__jl) blocked = 'the app\u2019s ?test hook is missing'; }
     catch (e) { blocked = 'the browser blocks access to the app frame (' + e.name + ')'; }
   }
   if (blocked) {
@@ -155,12 +165,15 @@ function checkLayout(label) {
     return;
   }
 
-  await t('first visit: an Easy puzzle is made at once, with its number and givens; check off said plainly', async () => {
+  await t('first visit: the main screen comes first and no puzzle is made; Play makes one, and an unchecked game says so', async () => {
+    ok(!$('home').hidden && $('app').hidden, 'the main screen'); eq(JSON.stringify(S().games), '{}', 'no puzzle yet'); eq(txt('homeLv'), 'Easy', 'opens on Easy'); eq(txt('homeLine'), '36 to 40 numbers to start', 'what the level is');
+    eq(txt('play'), 'Play', 'the button'); eq(W.getComputedStyle($('homeNew')).visibility, 'hidden', 'nothing started: no second button');
+    $('play').click(); await idle();
     ok(G(), 'a puzzle'); eq(G().level, 'easy', 'level'); eq(G().seed, SEED, 'seed');
     const n = givens().length, [lo, hi] = E().LEVELS.easy.givens;
     ok(n >= lo && n <= hi, `${n} givens`);
-    eq(txt('msg'), `New Easy puzzle, No. 1-0000012345 \u00b7 ${n} givens`, 'message');
-    eq(txt('vLevel'), 'Easy', 'level shown'); eq(txt('vMist'), 'Check off', 'mistake check is off and says so');
+    eq(txt('msg'), 'Tap a cell, then a digit', 'what to do');
+    eq(txt('vLevel'), 'Easy', 'level shown'); eq(txt('vMist'), 'Not checked', 'mistake check is off and says so');
     eq(qa('.cell.given').length, n, 'givens drawn'); ok(qa('.cell.given').every(c => /^[1-9]$/.test(c.textContent)), 'givens are digits');
     eq(E().count(E().decode(G().puzzle), 2), 1, 'one solution');
     eq(G().counted, false, 'not counted as played before a move'); eq(S().stats.easy.played, 0, 'played 0');
@@ -169,11 +182,12 @@ function checkLayout(label) {
   });
 
   await t('Menu: tabs Play, Look, Stats, Rules, More; arrow keys; levels table; version line at the bottom of every tab; clock stops', async () => {
+    await open(412, 915);
     await menu();
     eq(qa('.mtab').map(b => b.textContent).join(), 'Play,Look,Stats,Rules,More', 'tabs');
     const shown = () => qa('.mpanel').filter(p => !p.hidden).map(p => p.id).join();
     eq(shown(), 'tab-play', 'opens on Play');
-    eq(fields('nowPlaying'), `Level=Easy|Puzzle number=1-0000012345|Time=0:00|Cells filled=${givens().length}/81|Hints=0|Mistakes=Check off`, 'the puzzle in play, field by field');
+    eq(fields('nowPlaying'), `Level=Easy|Puzzle number=1-0000012345|Time=0:00|Cells filled=${givens().length}/81|Hints=0|Mistakes=Not checked`, 'the puzzle in play, field by field');
     const t0 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t0 < 5, 'clock stopped while the Menu is open');
     q('#mt-play').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); eq(shown(), 'tab-look', 'arrow key to Look');
     q('#mt-rules').click(); eq(shown(), 'tab-rules', 'Rules');
@@ -192,7 +206,7 @@ function checkLayout(label) {
     const [i] = empties(), d = sol()[i];
     await tap(i);
     ok(cell(i).classList.contains('sel'), 'selected');
-    eq(txt('msg'), `Row ${E().ROW(i) + 1} \u00b7 column ${E().COL(i) + 1}`, 'says where');
+    eq(txt('msg'), '', 'the board shows it: no words'); ok(cell(i).getAttribute('aria-label').startsWith(`Row ${E().ROW(i) + 1}, column ${E().COL(i) + 1}: `) && W.document.activeElement === cell(i), 'a screen reader is told where');
     const peers = E().PEERS[i];
     ok(peers.every(p => cell(p).classList.contains('peer') || cell(p).classList.contains('same')), 'row, column and box shaded');
     const left = +q(`.dig[data-d="${d}"] small`).textContent;
@@ -203,10 +217,10 @@ function checkLayout(label) {
     ok(same.length && same.every(k => cell(k).classList.contains('same')), 'the same digit lights up elsewhere');
     eq(G().counted, true, 'counted'); eq(S().stats.easy.played, 1, 'played 1');
     await pad(d);
-    eq(G().vals[i], 0, 'tapped again: taken out'); ok(/taken out/.test(txt('msg')), txt('msg'));
+    eq(G().vals[i], 0, 'tapped again: taken out'); eq(txt('msg'), '', 'no words');
     const g0 = givens()[0], before = G().vals[g0];
     await tap(g0); await pad(before === 9 ? 1 : before + 1);
-    eq(G().vals[g0], before, 'a given cannot change'); ok(/is a given/.test(txt('msg')), txt('msg'));
+    eq(G().vals[g0], before, 'a given cannot change'); ok(/^This \d can\u2019t be changed$/.test(txt('msg')), txt('msg'));
     $('menuBtn').click(); await sleep(10); q('#mt-look').click(); $('optSame').click(); $('optPeers').click(); await closeMenu();
     await tap(i); await pad(d);
     eq(qa('.cell.same, .cell.peer').length, 0, 'highlights off in Look: nothing shaded');
@@ -236,7 +250,7 @@ function checkLayout(label) {
     await click('notes'); await tap(j); await pad(d); await click('notes');
     await tap(i); await pad(d); await tap(e[2]); await pad(wrongFor(e[2]));
     eq(G().undo.length, 3, 'three steps');
-    await click('undo'); eq(G().vals[e[2]], 0, 'last digit undone'); ok(/^Undone/.test(txt('msg')), txt('msg'));
+    await click('undo'); eq(G().vals[e[2]], 0, 'last digit undone');
     await click('undo'); eq(G().vals[i], 0, 'placement undone'); ok(G().notes[j] & E().BIT(d), 'the cleared note is back');
     await click('undo'); eq(G().notes[j], 0, 'note undone');
     ok($('undo').disabled, 'nothing more to undo');
@@ -246,15 +260,15 @@ function checkLayout(label) {
     await open(412, 915);
     const e = empties(), i = e[0];
     await tap(i); await pad(wrongFor(i));
-    ok(!cell(i).classList.contains('wrong'), 'check off: not marked'); eq(txt('vMist'), 'Check off', 'bar says check off'); eq(G().mistakes, 0, 'not counted');
+    ok(!cell(i).classList.contains('wrong'), 'check off: not marked'); eq(txt('vMist'), 'Not checked', 'bar says so'); eq(G().mistakes, 0, 'not counted');
     await menu('play');
-    ok(/Off: your digits are not compared/.test(txt('optCheckNote')), txt('optCheckNote'));
+    ok(/^Only a digit twice/.test(txt('optCheckNote')), txt('optCheckNote'));
     $('optCheck').click(); await sleep(10);
-    eq($('optCheck').getAttribute('aria-checked'), 'true', 'switch on'); ok(/^On:/.test(txt('optCheckNote')), 'note says on');
+    eq($('optCheck').getAttribute('aria-checked'), 'true', 'switch on'); ok(/^Wrong digits turn red/.test(txt('optCheckNote')), 'note says on');
     await closeMenu();
     ok(cell(i).classList.contains('wrong'), 'the wrong digit now shows red'); eq(txt('vMist'), '0', 'earlier digit not counted');
     const k = e[1]; await tap(k); await pad(wrongFor(k));
-    eq(G().mistakes, 1, 'counted'); eq(txt('vMist'), '1', 'bar'); ok(/not right here: mistake 1/.test(txt('msg')), txt('msg'));
+    eq(G().mistakes, 1, 'counted'); eq(txt('vMist'), '1', 'bar'); ok(/not right here$/.test(txt('msg')), txt('msg'));
     await tap(k); await pad(sol()[k]); ok(!cell(k).classList.contains('wrong'), 'fixed');
     // a clash: the same digit as a given in the same row
     const r = E().ROW(i), gi = givens().find(x => E().ROW(x) === r);
@@ -268,8 +282,8 @@ function checkLayout(label) {
     await tap(i); await click('hint');
     eq(G().vals[i], sol()[i], 'correct digit'); ok(cell(i).classList.contains('hinted'), 'marked as hinted');
     eq(G().hints, 1, 'counted'); eq(txt('hintCount'), '1', 'shown on the button'); eq(S().stats.easy.hints, 1, 'in the stats');
-    ok(/^Hint: \d in row \d, column \d \u00b7 1 hint used$/.test(txt('msg')), txt('msg'));
-    await click('undo'); eq(G().vals[i], 0, 'undone'); eq(G().hints, 1, 'count stays'); ok(/count stays at 1/.test(txt('msg')), txt('msg'));
+    ok(/^\d in row \d, column \d$/.test(txt('msg')), txt('msg'));
+    await click('undo'); eq(G().vals[i], 0, 'undone'); eq(G().hints, 1, 'count stays'); eq(txt('msg'), 'Hint undone, still counted', 'says so');
     ok(!cell(i).classList.contains('hinted'), 'mark gone');
     await key('Escape'); eq(G().sel, -1, 'nothing picked');
     await click('hint');
@@ -289,41 +303,28 @@ function checkLayout(label) {
     await tap(last); await pad(s[last]); await idle();
     ok(G().done, 'done'); eq(S().stats.easy.solved, 1, 'solved 1'); eq(S().stats.easy.played, 1, 'played 1');
     ok(S().stats.easy.best != null && S().stats.easy.best === G().elapsed, 'best time set');
-    ok(!$('doneCover').hidden, 'the solved card shows'); eq(txt('doneTitle'), 'Solved!', 'title');
-    ok(txt('doneLine').startsWith('Easy \u00b7 ') && txt('doneLine').endsWith('no hints'), txt('doneLine'));
-    ok(!$('doneBest').hidden, 'new best time');
-    await sleep(30);
-    { const c = $('cel'), r = c.getBoundingClientRect(); ok(!c.hidden, 'the whole screen celebrates');
-      ok(Math.abs(r.width - W.innerWidth) < 1 && Math.abs(r.height - W.innerHeight) < 1, 'it covers the whole screen');
-      eq(txt('celTitle'), 'New best!', 'a first solve is a best time'); ok(/^Easy \u00b7 No\.\u00a0\S+$/.test(txt('celLine')), 'level and puzzle: ' + txt('celLine'));
-      eq(txt('celAmt'), W.__jl.E.fmtTime(G().elapsed), 'the time'); ok(/^no hintsbest Easy time \d+:\d\d$/.test(txt('celSub')), txt('celSub'));
-      const t = $('celTitle'); ok(t.scrollWidth <= t.clientWidth + .5, 'the title fits on one line');
-      eq(W.document.querySelector('meta[name=theme-color]').content, '#000000', 'status bar is black like the top of the celebration');
-      c.click(); ok(c.hidden, 'a tap closes it'); eq(W.document.querySelector('meta[name=theme-color]').content, W.getComputedStyle(W.document.documentElement).getPropertyValue('--glow').trim(), 'status bar back to the theme after it closes'); ok(!$('doneCover').hidden, 'the solved card waits underneath'); }
-    ok(/^Solved in \d+:\d\d/.test(txt('msg')), txt('msg'));
+    ok(!$('done').hidden, 'the solved card shows'); eq(txt('doneTitle'), 'New best!', 'a first solve is a best time'); eq(W.document.activeElement, $('doneTitle'), 'a screen reader hears it');
+    eq(txt('doneLine'), 'Easy in ' + W.__jl.E.fmtTime(G().elapsed), 'level and time, nothing about hints or mistakes not made');
+    ok(!overlap(rect($('done')), rect($('board'))) && qa('.cell .v').length === 81, 'the finished board stays in view'); ok($('scene').classList.contains('awake'), 'the garden wakes up');
+    ok(!W.document.getElementById('cel') && !W.document.getElementById('fx'), 'no second win screen, no paper bits');
     ok(qa('.dig').every(b => b.disabled) && $('hint').disabled && $('pauseBtn').disabled, 'nothing left to press but the next puzzle');
     const t0 = G().elapsed; await sleep(300); eq(W.__jl.elapsed(), t0, 'clock stopped');
-    eq(qa('#doneLevels button').map(b => b.textContent).join(), 'Easy,Medium,Hard,Expert', 'next puzzle levels');
-    W.__jl.seed(777); q('#doneLevels button[data-lv="medium"]').click(); await idle();
-    eq(G().level, 'medium', 'a Medium puzzle'); eq(G().seed, 777, 'seed'); ok($('doneCover').hidden, 'card gone'); eq(txt('vLevel'), 'Medium', 'bar');
+    await menu(); eq(txt('nowTitle'), 'Last puzzle', 'the Menu says it is over'); ok(!q('#nowPlaying .prog'), 'no progress line'); await closeMenu();
+    W.__jl.seed(777); $('doneNext').click(); await idle();
+    eq(G().level, 'easy', 'the same level'); eq(G().seed, 777, 'seed'); ok($('done').hidden && !$('scene').classList.contains('awake'), 'card gone, the garden as before');
+    await solve(); $('doneHome').click(); await sleep(20); ok(W.__jl.home && !$('home').hidden, 'or the main screen'); eq(txt('play'), 'Play', 'a solved puzzle is not carried on');
+    ok(/^36 to 40 numbers to start, best \d+:\d\d$/.test(txt('homeLine')), 'best time there: ' + txt('homeLine'));
   });
 
-  await t('a new puzzle started from the Menu in the second before the celebration: the old celebration never covers it', async () => {
-    await open(412, 915);
-    const s = sol(), e = empties();
-    for (const i of e.slice(0, -1)) { await tap(i); await pad(s[i]); }
-    W.__jl.fast = false;                                   // the real timing: the board waves for a second, then the screen celebrates
-    const last = e[e.length - 1];
-    await tap(last); await pad(s[last]);
-    ok(G().done, 'solved'); eq(S().stats.easy.solved, 1, 'counted once');
-    if (W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // no wait before the celebration: nothing to test
-    ok($('cel').hidden, 'no celebration yet');
-    $('menuBtn').click(); await sleep(20);
-    W.__jl.seed(555); $('newGame').click(); await idle();
-    eq(G().seed, 555, 'a new puzzle'); ok(!G().done, 'in play');
-    await sleep(1300);
-    ok($('cel').hidden, 'the last puzzle\u2019s celebration does not cover the new one');
-    eq(S().stats.easy.solved, 1, 'still counted once');
+  await t('winning in real time: the board stays, a light passes over it once, the digits keep their colour, then one card; leaving in between never brings the card back', async () => {
+    await open(412, 915); await solve(1);
+    const i = empties()[0]; W.__jl.fast = false; const c0 = W.getComputedStyle(cell(empties()[3])).color;
+    await tap(i); await pad(sol()[i]); ok(G().done, 'solved'); eq(S().stats.easy.solved, 1, 'counted once');
+    if (W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ok($('done').hidden, 'not yet the card'); await sleep(600); ok($('shine').classList.contains('on') && $('done').hidden, 'the light passes'); eq(W.getComputedStyle(cell(empties()[3])).color, c0, 'digits keep their colour');
+    await sleep(1200); ok(!$('shine').classList.contains('on') && !$('done').hidden, 'then the card');
+    await open(412, 915); await solve(1); const k = empties()[0]; W.__jl.fast = false; await tap(k); await pad(sol()[k]); await sleep(300); W.__jl.goHome(); await newPuzzle('easy', 555); await sleep(1500);
+    eq(G().seed, 555, 'a new puzzle'); ok($('done').hidden && !$('shine').classList.contains('on'), 'nothing of the last one'); eq(S().stats.easy.solved, 1, 'still counted once');
   });
 
   await t('a solve with hints counts as solved but sets no best time', async () => {
@@ -333,7 +334,7 @@ function checkLayout(label) {
     for (const i of e.slice(1)) { await tap(i); await pad(s[i]); }
     await idle();
     ok(G().done, 'done'); eq(S().stats.easy.solved, 1, 'solved'); eq(S().stats.easy.best, null, 'no best time');
-    ok($('doneBest').hidden, 'no best badge'); ok(/1 hint/.test(txt('doneLine')), txt('doneLine'));
+    eq(txt('doneTitle'), 'Solved!', 'not a best'); ok(/, 1 hint$/.test(txt('doneLine')), txt('doneLine'));
     await menu('stats');
     const row = qa('#statsTable tr')[1].textContent;
     ok(/^Easy11\u20141$/.test(row), 'stats row: ' + row);
@@ -344,8 +345,10 @@ function checkLayout(label) {
     await open(412, 915);
     const s = sol(), e = empties();
     for (const i of e.slice(0, -1)) { await tap(i); await pad(s[i]); }
-    const last = e[e.length - 1]; await tap(last); await pad(wrongFor(last));
-    ok(!G().done, 'not done'); ok(/Every cell is filled, but the grid is not solved/.test(txt('msg')), txt('msg'));
+    // two digits in each other's cells
+    const last = e[e.length - 1], k = e.find(i => s[i] !== s[last]);
+    await tap(k); await pad(s[k]); await tap(last); await pad(s[k]); await tap(k); await pad(s[last]);
+    ok(!G().done, 'not done'); eq(G().vals.filter(v => !v).length, 0, 'full'); eq(txt('msg'), 'Full, but some digits are wrong', 'says so');
   });
 
   await t('reload keeps the puzzle, digits, notes, hints, undo steps, the picked cell and the clock', async () => {
@@ -354,38 +357,103 @@ function checkLayout(label) {
     await tap(e[0]); await pad(sol()[e[0]]);
     await click('notes'); await tap(e[1]); await pad(4); await pad(7); await click('notes');
     await tap(e[2]); await click('hint');
-    W.__jl.S.g.elapsed = 125000; W.__jl.save();
+    G().elapsed = 125000; W.__jl.save();
     const was = JSON.stringify({ p: G().puzzle, v: G().vals, n: G().notes, h: G().hinted, u: G().undo.length });
-    await open(412, 915, null);
+    await open(412, 915, null, SEED, true); ok(W.__jl.home, 'opens on the main screen'); ok(/^Carry on, 2:0\d$/.test(txt('play')), txt('play')); const at0 = G().elapsed; await sleep(300); eq(W.__jl.elapsed(), at0, 'the clock stands still there'); $('play').click(); await idle();
     eq(JSON.stringify({ p: G().puzzle, v: G().vals, n: G().notes, h: G().hinted, u: G().undo.length }), was, 'same game');
     eq(G().sel, e[2], 'same cell picked'); eq(G().hints, 1, 'hint count');
     ok(G().elapsed >= 125000 && G().elapsed < 127000, 'clock carried on: ' + G().elapsed);
-    ok(/^Puzzle restored: Easy, 2:0\d on the clock$/.test(txt('msg')), txt('msg'));
     ok(cell(e[2]).classList.contains('hinted'), 'hint mark kept');
     await click('undo'); eq(G().vals[e[2]], 0, 'undo still works after reload');
   });
 
-  await t('a damaged saved puzzle is not played: a new one starts and says why', async () => {
-    const g = { level: 'easy', seed: 1, puzzle: '1'.repeat(81), vals: Array(81).fill(1), notes: Array(81).fill(0) };
-    await open(412, 915, fresh({ g }), 4242);
-    eq(G().seed, 4242, 'a new puzzle'); ok(/could not be read, so a new one was started/.test(txt('msg')), txt('msg'));
+  await t('a damaged saved puzzle is not played, and the game says so; the other levels keep theirs', async () => {
+    const bad = { level: 'easy', seed: 1, puzzle: '1'.repeat(81), vals: Array(81).fill(1), notes: Array(81).fill(0) };
+    await open(412, 915, fresh({ g: { ...bad, vals: [1] } }), 4242, true); eq(txt('homeSay'), 'A saved puzzle could not be read', 'the main screen says it');
+    $('play').click(); await idle(); eq(G().seed, 4242, 'Play makes a new one');
+    // whole, but not a puzzle with one solution: found out when it is opened
+    const p = E().generate('hard', 9), g = { level: 'hard', seed: 9, puzzle: E().encode(p.puzzle), vals: [...p.puzzle], notes: Array(81).fill(0), hinted: [], undo: [], elapsed: 61000, hints: 0, mistakes: 0, counted: true, done: false, sel: -1 };
+    await open(412, 915, fresh({ games: { easy: { ...bad, counted: true, elapsed: 5000 }, hard: g } }), 4243);
+    eq(G().seed, 4243, 'a new puzzle'); eq(txt('msg'), 'The saved puzzle could not be read', 'and why'); eq(S().games.hard.puzzle, g.puzzle, 'Hard keeps its own');
+  });
+
+  await t('one saved puzzle for each level: changing level loses nothing and asks nothing; an old save opens as the puzzle of its level', async () => {
+    await open(412, 915); const p = E().generate('medium', 321);
+    // as 1.0.8 saved it
+    const g = { level: 'medium', seed: 321, puzzle: E().encode(p.puzzle), vals: [...p.puzzle], notes: Array(81).fill(0), hinted: [], undo: [], elapsed: 252000, hints: 1, mistakes: 0, counted: true, done: false, sel: 5, newBest: false };
+    await open(412, 915, fresh({ level: 'medium', theme: 'ink', g, stats: { medium: { played: 3, solved: 2, best: 700000, hints: 1 } } }), SEED, true);
+    eq(txt('homeLv'), 'Medium', 'opens on the level played last'); eq(txt('play'), 'Carry on, 4:12', 'with its puzzle'); eq(txt('homeLine'), '30 to 35 numbers to start, best 11:40', 'and its best'); eq(txt('homeNew'), 'New Medium puzzle', 'or a new one'); eq(S().theme, 'ink', 'look kept'); eq(S().opts.garden, true, 'the garden is on');
+    $('play').click(); await idle(); eq(G().puzzle, g.puzzle, 'the same puzzle'); eq(G().hints, 1, 'its hints'); ok(!W.__jl.paused && W.__jl.elapsed() >= 252000, 'carries on at once');
+    const e = empties()[0]; await tap(e); await pad(sol()[e]); await newPuzzle('expert', 11); await idle(); eq(G().level, 'expert', 'Expert'); eq(S().stats.expert.played, 0, 'looking is not playing');
+    W.__jl.goHome(); W.__jl.choose(1); ok(/^Carry on, 4:1\d$/.test(txt('play')), 'Medium waits: ' + txt('play')); $('play').click(); await idle(); eq(G().vals[e], sol()[e], 'with the digit placed'); eq(S().stats.medium.played, 3, 'counted once');
+    W.__jl.goHome(); $('homeNew').click(); await sleep(10); ok(!$('homeAsk').hidden, 'a new one asks first'); ok(/^Your puzzle, 4:1\d so far, will be gone\.$/.test(txt('askText')), txt('askText')); $('askNo').click(); eq(S().games.medium.puzzle, g.puzzle, 'kept');
+    await newPuzzle('medium', 77); await idle(); eq(G().seed, 77, 'then a new one'); eq(S().games.expert.seed, 11, 'Expert still has its own');
+    await open(412, 915, null, SEED, true); eq(txt('homeLv') + S().games.medium.seed + S().games.expert.seed, 'Medium7711', 'all of it after a reload');
+  });
+
+  for (const [w, h] of [[280, 653], [320, 568], [360, 640], [412, 915], [430, 932], [600, 960], [768, 1024], [1024, 1366], [568, 320], [640, 360], [844, 390], [932, 430], [1024, 600], [1280, 720], [1366, 657], [1920, 1080], [2560, 1440]]) await t(`main screen ${w}\u00d7${h}: every part on screen, nothing overlaps or is cut off, all of it in the middle, the window as big as it can be`, async () => {
+    FAULTS = new Set();
+    try {
+      await open(w, h, fresh({ stats: { expert: { played: 1, solved: 1, best: 4512000, hints: 0 } } })); await tap(empties()[0]); await pad(sol()[empties()[0]]); G().elapsed = 4512000; W.__jl.goHome(); await sleep(30);
+      const S2 = S(); S2.games.expert = { ...G(), level: 'expert' };
+      for (const lv of [0, 3]) for (const [t, b] of [[0, 0], [66, 36]]) {
+        W.document.documentElement.style.setProperty('--safe-area-inset-top', (h > w ? t : t / 3) + 'px'); W.document.documentElement.style.setProperty('--safe-area-inset-bottom', (h > w ? b : b / 2) + 'px'); await sleep(20);
+        W.__jl.choose(lv); await sleep(30); const at = E().ORDER[lv] + (t ? ', bars: ' : ': '), parts = ['#home .top', '#home h2', '#homeSay', '#win', '#homeLv', '#homeLine', '#steps', '#play', '#homeNew'].map(s => [s, q(s)]).filter(([, e]) => e.getClientRects().length && rect(e).height && W.getComputedStyle(e).visibility !== 'hidden').map(([s, e]) => [s, rect(e), e]);
+        const top = rect(q('#home .top')).top, view = { left: 0, right: w, top: h > w ? t : t / 3, bottom: h - (h > w ? b : b / 2) };
+        for (const [i, [s, r, e]] of parts.entries()) { ok(inside(r, view), at + s + ' leaves the screen'); ok(e.scrollWidth <= e.clientWidth + 1, at + s + ' is cut off'); for (const [s2, r2] of parts.slice(i + 1)) ok(!overlap(r, r2), at + s + ' overlaps ' + s2); }
+        ok(rect($('win')).width >= Math.min(w * .4, h * .3, 150), at + 'the window is only ' + rect($('win')).width); ok(Math.abs(rect($('win')).width - rect($('win')).height) < 1, at + 'the window is round');
+        const col = parts.filter(([s]) => !/top|win/.test(s)).map(([, r]) => mid(r)); ok(Math.max(...col) - Math.min(...col) <= 1.5, at + 'the words are not under each other'); if (h > w) ok(Math.abs(mid(rect($('win'))) - w / 2) <= 1 && Math.abs(col[0] - w / 2) <= 1.5, at + 'not in the middle');
+        const nm = rect(q('#home .brand>span')); ok(Math.abs(mid(nm) - w / 2) <= 1.5 && nm.left >= rect($('homeMenu')).right + 6, at + 'the name'); ok(qa('#home button').filter(x => x.offsetParent && W.getComputedStyle(x).visibility !== 'hidden').every(x => rect(x).height >= 32 && rect(x).width >= 32), at + 'a button is too small');
+        eq(rect($('homeMenu')).top, top, at + 'header'); eq(qa('#track .garden:not([hidden])').length, 1, at + 'one garden drawn'); ok(q('#track .garden:not([hidden]) svg'), at + 'and it is there');
+      }
+    } finally { var f = [...FAULTS]; FAULTS = null; }
+    if (f.length) throw new Error(f.slice(0, 12).join('; '));
+  });
+
+  await t('main screen: swipe, arrows and dots change the level; the ends hold; keys for the puzzle do nothing there', async () => {
+    await open(412, 915, fresh(), SEED, true);
+    const r = rect($('win')), y = r.top + r.height / 2, ev = (ty, x, yy = y) => $('win').dispatchEvent(new W.PointerEvent(ty, { bubbles: true, cancelable: true, pointerId: 1, clientX: x, clientY: yy, button: 0, isPrimary: true }));
+    const swipe = async (a, b) => { ev('pointerdown', a); for (let i = 1; i <= 5; i++) { ev('pointermove', a + (b - a) * i / 5); await sleep(4); } ev('pointerup', b); await sleep(30); };
+    await swipe(300, 120); eq(txt('homeLv'), 'Medium', 'swiped left'); await swipe(120, 300); eq(txt('homeLv'), 'Easy', 'and back'); await swipe(120, 300); eq(txt('homeLv'), 'Easy', 'Easy is the first');
+    ev('pointerdown', 300); ev('pointermove', 302, y - 60); ev('pointerup', 302, y - 120); eq(txt('homeLv'), 'Easy', 'up and down is no swipe'); await swipe(200, 205); eq(txt('homeLv'), 'Easy', 'nor is a tap');
+    await key('ArrowRight'); await key('ArrowRight'); await key('ArrowRight'); await key('ArrowRight'); eq(txt('homeLv'), 'Expert', 'arrows, up to the last'); eq(qa('#dots [aria-checked=true]').length, 1, 'one dot'); q('#dots button').click(); eq(txt('homeLv'), 'Easy', 'a dot');
+    for (const k of ['5', 'h', 'z', 'n', 'p', 'Backspace']) await key(k); eq(JSON.stringify(S().games) + S().notes + W.__jl.paused, '{}falsefalse', 'nothing happened'); eq(S().level, 'easy', 'the level is kept only when played');
+  });
+
+  await t('the garden: one for each level and look, behind the board, never under it; the switch in Look; still while the Menu is open or the game is paused', async () => {
+    const seen = new Set();
+    for (const th of ['jade', 'ink', 'paper']) for (const lv of ['easy', 'medium', 'hard', 'expert']) { await open(412, 915, fresh({ theme: th, level: lv })); const s = $('behind').innerHTML; ok(s.length > 5000 && !/NaN|undefined/.test(s), th + ' ' + lv + ': drawn'); ok(qa('#behind .g-br').length <= 1, th + ': one branch, from the edge');
+      if (lv === 'expert') { const hs = rect(qa('#behind .still')[1].querySelector('g>g') || qa('#behind .still')[1].querySelector('g')); ok(qa('#behind .g-fly').length > 8 && qa('#behind .g-fly').every(f => { const l = parseFloat(f.style.left) + parseFloat(f.style.width) / 2, y = parseFloat(f.style.top) + parseFloat(f.style.height) / 2; return l < hs.left - 15 || l > hs.right + 15 || y < hs.top - 10 || y > hs.bottom + 10; }), th + ': fireflies keep off the house'); } seen.add(s.replace(/g\d+/g, '')); }
+    eq(seen.size, 12, 'twelve different gardens');
+    const solid = c => { const m = c.match(/[\d.]+/g); return m.length < 4 || +m[3] === 1; };
+    await menu('look'); eq($('optGarden').getAttribute('aria-checked'), 'true', 'on'); const moving = () => W.document.getAnimations().filter(a => a.effect.target.closest?.('.garden') && a.playState === 'running').length;
+    W.document.documentElement.classList.remove('fast'); await sleep(40); eq(moving(), 0, 'still while the Menu is open'); $('menuClose').click(); await sleep(60); if (!W.matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) ok(moving() > 5, 'moves again: ' + moving()); $('pauseBtn').click(); await sleep(40); eq(moving(), 0, 'still while paused'); $('resume').click();
+    W.document.documentElement.classList.add('fast');
+    for (const e of [...qa('#app .icon,.tool,.cell'), $('bar')]) ok(solid(W.getComputedStyle(e).backgroundColor) && +W.getComputedStyle(e).opacity === 1, (e.id || e.className) + ' has a solid ground');
+    await menu('look'); $('optGarden').click(); await closeMenu(); ok($('scene').hidden, 'off'); await open(412, 915, null); ok($('scene').hidden && !S().opts.garden, 'and remembered');
+  });
+
+  await t('a used-up digit cannot be placed again, only taken out of the picked cell; the same for notes', async () => {
+    await open(412, 915); const s = sol(), d = 5, free = empties();
+    for (const i of free) if (s[i] === d) { await tap(i); await pad(d); }
+    const b = q('.dig[data-d="5"]'), i = empties().find(k => !G().vals[k]), last = free.find(k => s[k] === d);
+    ok(b.classList.contains('full') && b.getAttribute('aria-disabled') === 'true', 'faded and said'); await tap(i); await pad(d); eq(G().vals[i], 0, 'no tenth'); eq(txt('msg'), 'All nine 5s are placed', 'says why');
+    await click('notes'); await pad(d); eq(G().notes[i], 0, 'no note either'); await click('notes'); await tap(last); await pad(d); eq(G().vals[last], 0, 'taken out of its own cell'); ok(!b.classList.contains('full'), 'one left again');
+  });
+
+  await t('the board for keys and screen readers: a grid of 81 cells in nine rows, one of them in the Tab order, the arrows move it', async () => {
+    await open(412, 915); eq($('grid').getAttribute('role'), 'grid', 'grid'); eq(qa('[role=gridcell]').length, 81, 'cells'); eq(qa('[role=row]').length, 9, 'rows');
+    ok(qa('[role=row]').every((r, n) => r.getAttribute('aria-owns').split(' ').every(id => E().ROW(+$(id).dataset.i) === n)), 'each row owns its own cells');
+    const tabs = () => qa('.cell[tabindex="0"]').map(c => +c.dataset.i).join(); eq(tabs(), '40', 'one stop, the middle'); await key('ArrowRight'); await key('ArrowUp'); eq(tabs() + ',' + G().sel, '31,31', 'moves with the picked cell'); eq(W.document.activeElement, cell(31), 'and the focus with it'); eq(cell(31).getAttribute('aria-selected'), 'true', 'said');
   });
 
   for (const [n, lv] of ['easy', 'medium', 'hard', 'expert'].entries()) {
-    await t(`level ${n + 1}: ${lv}: a new puzzle from the Menu, givens in range, one solution, its techniques`, async () => {
+    await t(`level ${n + 1}: ${lv}: a new puzzle from the main screen, numbers in range, one solution, its techniques`, async () => {
       await open(412, 915);
       await tap(empties()[0]); await pad(sol()[empties()[0]]);   // a game in progress
-      await menu('play');
-      q(`.lvlopt[data-lv="${lv}"]`).click(); await sleep(10);
-      eq(q('.lvlopt[aria-pressed=true]').dataset.lv, lv, 'picked');
       const L = E().LEVELS[lv];
-      eq(txt('lvlNote'), `${L.name} needs ${L.says}.`, 'says what it means'); eq(q('.lvlopt[aria-pressed=true] small').textContent, `${L.givens[0]}\u2013${L.givens[1]} givens`, 'givens on the chip');
-      W.__jl.seed(1000 + n);
-      $('newGame').click(); await sleep(10);
-      ok(!$('newConfirm').hidden && $('newGame').hidden, 'asks before leaving a puzzle in progress');
-      ok(/stays counted as played, not solved/.test(txt('newAsk')), txt('newAsk'));
-      $('newNo').click(); await sleep(10); ok($('newConfirm').hidden, 'Keep playing');
-      $('newGame').click(); await sleep(10); $('newYes').click(); await idle();
+      W.__jl.goHome(); W.__jl.choose(n); eq(txt('homeLine'), `${L.givens[0]} to ${L.givens[1]} numbers to start`, 'says what it is');
+      await newPuzzle(lv, 1000 + n); await idle();
       eq(G().level, lv, 'level'); eq(G().seed, 1000 + n, 'seed'); eq(txt('vLevel'), L.name, 'bar');
       const k = givens().length;
       ok(k >= L.givens[0] && k <= L.givens[1], `${k} givens`);
@@ -401,7 +469,7 @@ function checkLayout(label) {
     await key('ArrowRight'); eq(G().sel, 40, 'first arrow picks the centre');
     await key('ArrowUp'); eq(G().sel, 31, 'up'); await key('ArrowLeft'); eq(G().sel, 30, 'left'); await key('ArrowDown'); eq(G().sel, 39, 'down');
     for (let k = 0; k < 9; k++) await key('ArrowRight'); eq(G().sel, 39, 'wraps around the row');
-    const i = empties()[0]; W.__jl.S.g.sel = i;
+    const i = empties()[0]; G().sel = i;
     await key(String(sol()[i])); eq(G().vals[i], sol()[i], 'digit key');
     await key('Backspace'); eq(G().vals[i], 0, 'Backspace erases');
     await key('n'); eq(S().notes, true, 'N notes on'); await key('5'); ok(G().notes[i] & E().BIT(5), 'note by key'); await key('n');
@@ -414,7 +482,7 @@ function checkLayout(label) {
   await t('pause: the grid is hidden, the clock stops, digits are off; Resume brings it back', async () => {
     await open(412, 915);
     await click('pauseBtn');
-    ok(!$('pauseCover').hidden, 'cover'); ok(qa('.cell').every(c => c.textContent === ''), 'grid hidden');
+    ok(!$('pauseCover').hidden, 'cover'); ok(qa('.cell').every(c => c.textContent === '' && c.getAttribute('aria-label') === 'Hidden'), 'grid hidden');
     ok(qa('.dig').every(b => b.disabled), 'digits off'); eq($('pauseBtn').getAttribute('aria-label'), 'Resume', 'button says Resume');
     const t0 = W.__jl.elapsed(); await sleep(400); ok(W.__jl.elapsed() - t0 < 5, 'clock stopped');
     checkLayout('paused');
@@ -445,8 +513,7 @@ function checkLayout(label) {
     eq(qa('#statsTable tr')[1].textContent, 'Easy435:002', 'Easy row');
     eq(qa('#statsTable tr')[2].textContent, 'Medium10\u20140', 'Medium row');
     eq(fields('allTiles'), 'Played=5|Solved=3|Hints used=2', 'all levels');
-    ok(/^5 puzzles played, 3 solved\./.test(txt('statNote')), txt('statNote'));
-    q('#mt-more').click(); await sleep(10);
+    q('#mt-more').click(); await sleep(10); ok(/^5 puzzles played, 3 solved\./.test(txt('statNote')), txt('statNote'));
     $('statReset').click(); await sleep(10);
     ok($('statReset').hidden && !$('statConfirm').hidden, 'confirm step');
     ok(/can\u2019t be undone/.test(txt('statAsk')), txt('statAsk'));
@@ -457,7 +524,7 @@ function checkLayout(label) {
     await closeMenu();
   });
 
-  await t('Menu > Play follows the game: time, cells filled, hints and mistakes; the record is that of the level picked', async () => {
+  await t('Menu > Play follows the game: time, cells filled, hints and mistakes; the record is that of the level', async () => {
     const stats = { easy: { played: 4, solved: 3, best: 300000, hints: 2 }, hard: { played: 1, solved: 0, best: null, hints: 0 } };
     await open(412, 915, fresh({ stats, opts: { check: true, auto: true, same: true, peers: true } }));
     const e = empties(), n = givens().length;
@@ -465,12 +532,12 @@ function checkLayout(label) {
     await menu();
     ok(fields('nowPlaying').endsWith(`|Cells filled=${n + 3}/81|Hints=1|Mistakes=1`), fields('nowPlaying'));
     ok(Math.abs(rect(q('.prog i')).width / rect(q('.prog')).width - (n + 3) / 81) < .01, 'the bar shows the same share');
-    eq(txt('recTitle'), 'Your Easy record', 'record of the level picked'); eq(fields('recTiles'), 'Played=5|Solved=3|Best, no hints=5:00', 'Easy');
-    q('.lvlopt[data-lv="hard"]').click(); await sleep(10);
-    eq(txt('recTitle'), 'Your Hard record', 'follows the choice'); eq(fields('recTiles'), 'Played=1|Solved=0|Best, no hints=\u2014', 'Hard');
-    await closeMenu();
+    eq(txt('recTitle'), 'Your Easy record', 'record of the level'); eq(fields('recTiles'), 'Played=5|Solved=3|Best, no hints=5:00', 'Easy');
+    await closeMenu(); W.__jl.goHome(); W.__jl.choose(2); await menu(); ok($('playing').hidden, 'nothing is playing on the main screen');
+    eq(txt('recTitle'), 'Your Hard record', 'follows the window'); eq(fields('recTiles'), 'Played=1|Solved=0|Best, no hints=\u2014', 'Hard');
+    await closeMenu(); W.__jl.choose(0); $('play').click(); await idle();
     for (const i of empties()) if (G().vals[i] !== sol()[i]) { await tap(i); await pad(sol()[i]); }
-    await idle(); if (!$('cel').hidden) $('cel').click();
+    await idle();
     await menu(); ok(fields('nowPlaying').includes('|Solved in=') && fields('nowPlaying').includes('Cells filled=81/81'), 'solved: ' + fields('nowPlaying')); await closeMenu();
   });
 
@@ -496,11 +563,11 @@ function checkLayout(label) {
     for (const tb of qa('.mtab')) {
       tb.click(); await sleep(20); widths.add(Math.round(rect($('menu')).width));
       const p = q('.mpanel:not([hidden])'), at = tb.textContent + ': ', pr = rect(p);
-      ok(p.firstElementChild.tagName === 'H3', at + 'starts with a heading');
+      ok([...p.querySelectorAll('*')].find(x => x.offsetParent && x.textContent.trim() && !x.querySelector('h3')).tagName === 'H3', at + 'starts with a heading');
       for (const x of p.querySelectorAll('h3')) if (x.offsetParent) ok(/Bungee/.test(W.getComputedStyle(x).fontFamily), at + 'heading in Bungee');
       for (const x of p.querySelectorAll('*')) {
         if (!x.offsetParent || ![...x.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
-        const fs = parseFloat(W.getComputedStyle(x).fontSize), low = x.matches('.opt small,.lvlopt small,.defs dd,p') ? 13 : 12, r = rect(x);
+        const fs = parseFloat(W.getComputedStyle(x).fontSize), low = x.matches('.opt small,.defs dd,p') ? 13 : 12, r = rect(x);
         ok(fs >= low, `${at}"${x.textContent.slice(0, 30)}" is ${fs}px`);
         ok(r.left >= pr.left - .5 && r.right <= pr.right + .5 && x.scrollWidth <= x.clientWidth + 1 || W.getComputedStyle(x).display === 'inline', `${at}"${x.textContent.slice(0, 30)}" is cut off`);
       }
@@ -533,7 +600,7 @@ function checkLayout(label) {
   await t('a new puzzle is made beside the page: the page keeps going, the puzzle is the same, the last request counts, and it works without a worker', async () => {
     await open(412, 915);
     const wants = (lv, seed) => { const p = E().generate(lv, seed); return E().encode(p.puzzle); };
-    const start = async (lv, seed) => { await menu('play'); q(`.lvlopt[data-lv="${lv}"]`).click(); W.__jl.seed(seed); $('newGame').click(); };
+    const start = newPuzzle;
     W.__jl.fast = false;
     let ticks = 0; const iv = setInterval(() => { if (W.__jl.busy) ticks++; }, 5);
     await start('expert', 20); ok(W.__jl.busy, 'making'); ok(/^Making an Expert puzzle/.test(txt('msg')), txt('msg'));
@@ -549,17 +616,6 @@ function checkLayout(label) {
     W.__jl.fast = true;
   });
 
-  await t('the win screen is drawn once ahead, unseen: it can\u2019t be tapped or read, is over in a moment, waits for the Menu, and a real win replaces it', async () => {
-    const on = () => $('cel').classList.contains('warm'), until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await sleep(10); return f(); };
-    await open(412, 915); W.__jl.fast = false;
-    ok(await until(on, 4000), 'drawn ahead'); ok($('cel').hidden && $('cel').getAttribute('aria-hidden') === 'true', 'still counts as hidden');
-    ok(+W.getComputedStyle($('cel')).opacity <= .01, 'too faint to see'); ok(!$('cel').contains(W.document.elementFromPoint(200, 400)), 'taps go to the game');
-    ok(await until(() => !on(), 1500), 'over in a moment'); ok(!$('cel').hasAttribute('aria-hidden') && !$('cel').getClientRects().length, 'gone');
-    await open(412, 915); W.__jl.fast = false; await menu(); await sleep(1700); ok(!on(), 'not while the Menu is open');
-    await closeMenu(); const t0 = W.performance.now(); ok(await until(on, 4500), 'after the Menu'); ok(W.performance.now() - t0 >= 1900, 'not until 2 s after the last touch');
-    W.__jl.celebrate({ title: 'Solved!', line: 'Easy', text: '1:00', rc: '#5fe0a8' }); ok(!on() && !$('cel').hidden && +W.getComputedStyle($('cel')).opacity === 1 || !on() && W.getComputedStyle($('cel')).animationName === 'celIn', 'a win shows in full');
-    ok(!$('cel').hasAttribute('aria-hidden'), 'and can be read'); W.__jl.fast = true;
-  });
 
   await t('a tap redraws only what changed, and every cell still says what it holds', async () => {
     await open(412, 915);
@@ -571,33 +627,28 @@ function checkLayout(label) {
       eq(cell(i).getAttribute('aria-label'), `Row ${E().ROW(i) + 1}, column ${E().COL(i) + 1}: ` + (v ? v + (gv[i] ? ', given' : '') : m ? 'notes ' + E().digitsOf(m).join(' ') : 'empty'), when);
       eq(cell(i).querySelector('.v')?.textContent || '', v ? String(v) : '', when + ', digit'); } };
     says('notes'); await tap(e[1]); await pad(sol()[e[1]]); says('a digit'); await click('undo'); says('undo'); await click('pauseBtn'); eq($('pauseBtn').getAttribute('aria-label'), 'Resume', 'pause button'); await click('resume'); eq($('pauseBtn').getAttribute('aria-label'), 'Pause', 'pause button'); says('after a pause');
-    await menu('play'); W.__jl.seed(99); $('newGame').click(); await sleep(10); if (!$('newConfirm').hidden) $('newYes').click(); await idle(); says('a new puzzle');
+    await newPuzzle('easy', 99); await idle(); says('a new puzzle');
   });
 
-  await t('back and Escape go one step back: a question, then the Menu or the win screen; the puzzle and its clock stay', async () => {
+  await t('back and Escape go one step back: a question, the Menu, then the main screen, and only then out; the puzzle and its clock stay', async () => {
     const back = async () => { W.history.back(); await sleep(120); }, entry = () => !!(W.history.state && W.history.state.over);
     // what Escape and the Android app's back button do to an open dialog
     const cancel = async () => { const d = $('menu'); if (d.dispatchEvent(new W.Event('cancel', { cancelable: true }))) d.close(); await sleep(120); };
-    await open(412, 915); const e = empties(), page = W.document;
-    await tap(e[0]); await pad(sol()[e[0]]); ok(!entry(), 'nothing open: back leaves the game');
+    await open(412, 915, fresh(), SEED, true); await sleep(60); ok(!entry(), 'main screen: back leaves the game'); $('play').click(); await idle(); ok(entry(), 'the puzzle has a step');
+    const e = empties(), page = W.document; await tap(e[0]); await pad(sol()[e[0]]);
     for (const [how, go] of [['back', back], ['Escape', cancel]]) {
-      await menu('play'); ok(entry(), how + ': the open Menu has a step');
-      $('newGame').click(); await sleep(10); ok(!$('newConfirm').hidden, 'asks'); await go();
-      ok($('menu').open && $('newConfirm').hidden && !$('newGame').hidden, how + ' closes the question, not the Menu');
-      $('newGame').click(); await sleep(10); q('#mt-more').click(); $('statReset').click(); await sleep(10); await go();
-      ok($('menu').open && $('statConfirm').hidden, how + ' closes the reset question'); eq(S().stats.easy.played, 1, 'nothing reset');
-      await go(); ok(!$('menu').open, how + ' closes the Menu, also with a question left open in another tab'); ok(!entry(), how + ': no step left over');
+      await menu('more'); ok(entry(), how + ': the open Menu has a step'); $('statReset').click(); await sleep(10); await go();
+      ok($('menu').open && $('statConfirm').hidden, how + ' closes the question, not the Menu'); eq(S().stats.easy.played, 1, 'nothing reset');
+      $('statReset').click(); q('#mt-play').click(); await go(); ok(!$('menu').open && !W.__jl.home, how + ' closes the Menu, also with a question left open in another tab, and stays in the puzzle'); ok(entry(), how + ': the puzzle keeps its step');
     }
-    await menu(); await closeMenu(); await sleep(120); ok(!entry(), 'the X leaves no step behind');
     await menu(); await closeMenu(); await menu(); await sleep(150); ok($('menu').open && entry(), 'closed and opened again at once: stays open, with its step'); await back(); ok(!$('menu').open, 'and back closes it');
-    ok(W.document === page && G().vals[e[0]] === sol()[e[0]], 'the same page, the digit still there');
-    const at = W.__jl.elapsed(); W.document.dispatchEvent(new W.Event('visibilitychange')); const kept = JSON.parse(localStorage.getItem(KEY)).g;
+    const at = W.__jl.elapsed(); W.document.dispatchEvent(new W.Event('visibilitychange')); const kept = JSON.parse(localStorage.getItem(KEY)).games.easy;
     ok(kept.vals[e[0]] === sol()[e[0]] && Math.abs(kept.elapsed - at) < 200, 'leaving the screen saves the puzzle and its clock');
-    for (const i of empties()) if (G().vals[i] !== sol()[i]) { await tap(i); await pad(sol()[i]); }
-    await idle(); ok(!$('cel').hidden && entry(), 'the win screen has a step'); await back(); ok($('cel').hidden && !entry() && !$('doneCover').hidden, 'back closes it: the solved puzzle');
-    W.__jl.celebrate({ title: 'Solved!', text: '1:00', rc: '#5fe0a8' }); await sleep(20);
-    W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await sleep(120); ok($('cel').hidden && !entry(), 'Escape closes it too');
-    W.Capacitor = {}; await menu(); ok(!entry(), 'the Android app uses its own back button, no step'); await cancel(); ok(!$('menu').open, 'which closes the Menu');
+    await click('pauseBtn'); await back(); ok(W.__jl.home && !entry() && !W.__jl.paused, 'back goes to the main screen'); eq(W.document, page, 'the same page'); ok(/^Carry on/.test(txt('play')), 'the puzzle waits'); const t0 = W.__jl.elapsed(); await sleep(300); eq(W.__jl.elapsed(), t0, 'its clock stands still');
+    $('homeNew').click(); await sleep(20); ok(entry(), 'the question has a step'); await back(); ok($('homeAsk').hidden && W.__jl.home && !entry(), 'back closes it'); $('homeNew').click(); await key('Escape'); await sleep(120); ok($('homeAsk').hidden && !entry(), 'Escape too');
+    await menu(); await back(); ok(!$('menu').open && W.__jl.home && !entry(), 'the Menu on the main screen'); $('play').click(); await idle(); eq(G().vals[e[0]], sol()[e[0]], 'the digit is still there');
+    await key('Escape'); ok(!W.__jl.home, 'Escape first lets go of the cell'); await key('Escape'); await sleep(120); ok(W.__jl.home && !entry(), 'then goes to the main screen'); $('play').click(); await solve(); await back(); ok(W.__jl.home, 'after a win too');
+    W.Capacitor = {}; $('play').click(); await idle(); ok(!entry(), 'the Android app uses its own back button, no step'); ok(W.gameBack() && W.__jl.home, 'which goes to the main screen'); ok(!W.gameBack(), 'and from there out');
   });
 
   for (const [w, h] of [[280, 653], [375, 812], [844, 390], [768, 1024]]) await t(`Menu ${w}\u00d7${h}: the game\u2019s name and version close every tab, after its content`, async () => {
@@ -635,15 +686,17 @@ function checkLayout(label) {
       const fits = (el, box, side = 0) => { const a = words(el), b = rect(box); bad(a.left >= b.left + side - .5 && a.right <= b.right - side + .5 && a.top >= b.top - .5 && a.bottom <= b.bottom + .5, `"${el.textContent.trim().slice(0, 40)}" sticks out of its box`); };
       await open(w, h); await textSize(k); const e = empties();
       const main = () => { for (const s of qa('#bar small,#bar b')) { bad(s.scrollWidth <= s.clientWidth + .5, `"${s.textContent}" is cut off`); }
-        const nm = words(q('.brand>span')); bad(nm.left >= rect($('menuBtn')).right + 6 && nm.right <= rect($('pauseBtn')).left - 6, 'the name runs into a header button');
-        for (const s of qa('.tool>span')) fits(s, s.parentElement); fits(q('#msg span'), q('#msg span'), 8); middle([q('#msg span')]); };
+        const nm = words(q('#app .brand>span')); bad(nm.left >= rect($('menuBtn')).right + 6 && nm.right <= rect($('pauseBtn')).left - 6, 'the name runs into a header button');
+        for (const s of qa('.tool>span')) fits(s, s.parentElement); if (txt('msg')) { fits(q('#msg span'), q('#msg span'), 8); middle([q('#msg span')]); } };
+      { W.__jl.goHome(); await sleep(20); for (const id of ['play', 'homeNew', 'homeLine', 'homeLv']) if (W.getComputedStyle($(id)).visibility !== 'hidden' && $(id).getClientRects().length) { const r = words($(id)); bad(r.left >= 6 && r.right <= w - 6, `main screen: "${txt(id)}" is too wide`); if (/play|New/.test(id)) fits($(id), $(id)); } const hn = words(q('#home .brand>span')); bad(hn.left >= rect($('homeMenu')).right + 6, 'main screen: the name runs into the Menu button'); for (const [a, b] of [['win', 'homeLv'], ['homeLv', 'homeLine'], ['homeLine', 'steps'], ['steps', 'play']]) bad(!overlap(rect($(a)), rect($(b))), `main screen: ${a} over ${b}`); bad(rect($('play')).bottom <= h && rect($('homeNew')).bottom <= h, 'main screen: a button leaves the screen'); $('play').click(); await idle(); }
       main(); $('notes').click(); await tap(e[0]); main(); $('notes').click(); await pad(sol()[e[0]]); $('hint').click(); await idle(); main();
       middle(qa('.cell .v'));
       $('pauseBtn').click(); await sleep(10); middle([$('resume')]); $('pauseBtn').click();
-      await menu('play'); middle(qa('.mtab')); middle([$('newGame')]);
+      await menu('play'); middle(qa('.mtab')); middle([$('toHome')]);
       title[k] = my(words($('menuTitle'))) - .1 * parseFloat(W.getComputedStyle($('menuTitle')).fontSize) - my(rect($('menuClose')));   // the capitals' middle: Bungee has more room below than above
       bad(Math.abs(title[k] - title[1]) <= 1.2, `the Menu's title is ${(title[k] - title[1]).toFixed(2)}px off the X's line`);
-      $('newGame').click(); await sleep(20); for (const b of [$('newNo'), $('newYes')]) { fits(b, b); middle([b]); } $('newNo').click(); await closeMenu();
+      q('#mt-more').click(); $('statReset').click(); await sleep(20); for (const b of [$('statNo'), $('statYes')]) { fits(b, b); middle([b]); } $('statNo').click(); await closeMenu();
+      await solve(); for (const b of [$('doneNext'), $('doneHome'), $('doneLine')]) fits(b, b); bad(!overlap(rect($('done')), rect($('board'))), 'the solved card covers the board'); W.__jl.goHome(); W.__jl.seed(SEED);
     }
     ok(n > 200, 'only ' + n + ' checks'); ok(!faults.size, faults.size + ' faults: ' + [...faults].slice(0, 10).join('; '));
   });
@@ -673,7 +726,7 @@ function checkLayout(label) {
         const w = lone(b); if (w) bad.push(`${where}: "${b.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}" ends with "${w}"`);
       }
     };
-    scan(D.body, 'main');
+    scan(D.body, 'game'); await solve(); scan($('done'), 'solved'); W.__jl.goHome(); await sleep(20); scan($('home'), 'main screen'); $('play').click(); await idle();
     $('menuBtn').click(); await sleep(60);
     const dlg = D.querySelector('dialog[open]'), tabs = dlg ? [...dlg.querySelectorAll('[role=tab]')] : [];
     if (dlg && !tabs.length) scan(dlg, 'Menu');
@@ -692,29 +745,21 @@ function checkLayout(label) {
     eq(im.naturalWidth + 'x' + im.naturalHeight, '' + m('og:image:width') + 'x' + m('og:image:height'), 'picture size = the tags'); eq(im.naturalWidth + 'x' + im.naturalHeight, '1200x630', 'picture size');
   });
 
-  await t('the Menu\u2019s dark layer and the celebration end in the navigation bar\u2019s colour at the bottom and in black at the top, where the status bar turns black', async () => {
-    await open(412, 915);
-    const nav = (await (await fetch(new URL('../manifest.webmanifest', location.href))).json()).theme_color, bar = () => W.document.querySelector('meta[name=theme-color]').content;
-    const rgb = h => 'rgb(' + h.match(/[0-9a-f]{2}/gi).map(x => parseInt(x, 16)).join(', ') + ')', colours = s => s.match(/rgba?\([^)]*\)/g) || [];
-    // a layer's ends: its first and last colour stops; the last must be the bar's colour, opaque
-    const ends = (el, pseudo) => colours(W.getComputedStyle(el, pseudo).backgroundImage);
-    await menu();
-    const bd = ends($('menu'), '::backdrop');
-    eq(bd[0], 'rgb(0, 0, 0)', 'behind the Menu, the top'); eq(bd.at(-1), rgb(nav), 'behind the Menu, the bottom'); eq(bar(), W.getComputedStyle(W.document.documentElement).getPropertyValue('--rail').trim(), 'status bar while the Menu fills the phone: its own top colour');
-    await closeMenu(); eq(bar(), W.getComputedStyle(W.document.documentElement).getPropertyValue('--glow').trim(), 'status bar after the Menu closes');
-    W.__jl.celebrate({ title: 'Solved!', text: '0:42', rc: '#5fe0a8' }); await sleep(30);
-    const top = ends($('cel'), '::before'), bot = ends($('cel'), '::after'), cr = rect($('cel'));
-    eq(top[0], 'rgb(0, 0, 0)', 'celebration, the top'); eq(bot.at(-1), rgb(nav), 'celebration, the bottom'); eq(bar(), '#000000', 'status bar during the celebration');
-    ok(cr.top === 0 && cr.bottom === W.innerHeight, 'the celebration covers the whole screen');
-    eq(W.getComputedStyle($('cel'), '::after').bottom, '0px', 'the fade sits on the bottom edge');
-    $('cel').click(); ok($('cel').hidden, 'closed');
+  await t('the phone\u2019s bars: nothing dark behind keys or words; the fade is only as high as the phone\u2019s own bottom bar; the status bar takes the colour at the very top', async () => {
+    const bar = () => W.document.querySelector('meta[name=theme-color]').content, v = k => W.getComputedStyle(W.document.documentElement).getPropertyValue(k).trim(), tail = () => parseFloat(W.getComputedStyle(W.document.body, '::after').height);
+    for (const th of ['jade', 'ink', 'paper']) {
+      await open(412, 915, fresh({ theme: th }), SEED, true); eq(bar(), v('--wall0'), th + ': main screen, the wall'); eq(tail(), 0, th + ': no bar, no fade');
+      W.document.documentElement.style.setProperty('--safe-area-inset-bottom', '36px'); await sleep(20); eq(tail(), 36, th + ': as high as the bar'); $('play').click(); await idle(); ok(qa('.dig').every(d => rect(d).bottom <= 915 - 36 + .5), th + ': under the keys');
+      ok(/^#[0-9a-f]{6}$/.test(bar()) && bar() !== v('--glow'), th + ': the garden\u2019s top, ' + bar()); await menu(); eq(bar(), v('--rail'), th + ': the open Menu\u2019s own colour'); await closeMenu();
+      await menu('look'); $('optGarden').click(); await closeMenu(); eq(bar(), v('--glow'), th + ': without the garden, the top of the page');
+    }
   });
 
   await t('the Menu fills an upright phone (280, 412 and 600 wide): no strip of the game, no corners; the X closes it; wider and sideways screens keep the popup', async () => {
     const nav = (await (await fetch(new URL('../manifest.webmanifest', location.href))).json()).theme_color, rgb = h => 'rgb(' + h.match(/[0-9a-f]{2}/gi).map(x => parseInt(x, 16)).join(', ') + ')';
     const bar = () => W.document.querySelector('meta[name=theme-color]').content, v = k => W.getComputedStyle(W.document.documentElement).getPropertyValue(k).trim();
     for (const [w, h, full] of [[280, 653, 1], [412, 915, 1], [600, 960, 1], [568, 320, 0], [851, 393, 0], [1280, 800, 0]]) {
-      await open(w, h); await menu();
+      await open(w, h); const top0 = bar(); await menu();
       const m = $('menu'), r = rect(m), cs = W.getComputedStyle(m), at = `${w}x${h}: `;
       if (full) {
         ok(r.left === 0 && r.top === 0 && r.right === w && r.bottom === h, at + `the Menu covers ${[r.left, r.top, r.right, r.bottom].map(Math.round)}, not the whole screen`);
@@ -725,7 +770,7 @@ function checkLayout(label) {
         if (w === 412) { q('#mt-look').click(); await sleep(10); q('.themeopt[data-look="paper"]').click(); await sleep(10); eq(bar(), v('--rail'), at + 'a new look inside the Menu colours the status bar'); q('.themeopt[data-look="jade"]').click(); await sleep(10); }
       } else ok(r.left > 0 && r.top > 0 && r.right < w && r.bottom < h, at + 'the popup stays a popup');
       ok(inside(rect($('menuClose')), { left: 0, top: 0, right: w, bottom: h }) && rect($('menuClose')).width >= 40, at + 'the X is on screen and big enough');
-      await closeMenu(); ok(!m.open, at + 'the X closes it'); eq(bar(), v('--glow'), at + 'status bar back to the top of the page');
+      await closeMenu(); ok(!m.open, at + 'the X closes it'); eq(bar(), top0, at + 'status bar back to the top of the game');
     }
   });
 
@@ -737,9 +782,8 @@ function checkLayout(label) {
     await closeMenu();
     await open(412, 915, null);
     eq(W.document.documentElement.dataset.theme, 'paper', 'kept after reload');
-    eq(W.document.querySelector('meta[name=theme-color]').content, W.getComputedStyle(W.document.documentElement).getPropertyValue('--glow').trim(), 'status bar colour = top of the page');
     { const mf = await (await fetch(new URL('../manifest.webmanifest', location.href))).json(), css = await (await fetch(new URL('../css/app.css', location.href))).text(), v = k => W.getComputedStyle(W.document.documentElement).getPropertyValue(k).trim(), bg = (css.match(/:root[^{]*\{[^}]*--bg:\s*(#[0-9a-fA-F]+)/) || [])[1];
-      eq(mf.theme_color, v('--nav'), 'navigation bar colour (fixed at install) = the colour the page fades into at the bottom'); { const im = new Image(); im.src = new URL('../icon-512.png', location.href); await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const s = [0, 0, 0]; let n = 0; for (let k = 150; k <= 362; k += 4) for (const [a, b] of [[6, k], [505, k], [k, 6], [k, 505]]) { const d = x.getImageData(a, b, 1, 1).data; if (d[3] < 250) continue; s[0] += d[0]; s[1] += d[1]; s[2] += d[2]; n++; } const want = s.map(v => Math.round(v / n)), got = mf.background_color.match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16)); ok(n > 100 && got.every((v, i) => Math.abs(v - want[i]) <= 3), `splash colour ${mf.background_color} = the edge of the icon's tile, rgb(${want}), so the icon sits on its own colour`); } eq(bg, v('--nav'), 'the default look already ends in that colour, so no band shows'); }
+      eq(mf.theme_color, '#07110d', 'navigation bar colour (fixed at install)'); { const im = new Image(); im.src = new URL('../icon-512.png', location.href); await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const s = [0, 0, 0]; let n = 0; for (let k = 150; k <= 362; k += 4) for (const [a, b] of [[6, k], [505, k], [k, 6], [k, 505]]) { const d = x.getImageData(a, b, 1, 1).data; if (d[3] < 250) continue; s[0] += d[0]; s[1] += d[1]; s[2] += d[2]; n++; } const want = s.map(v => Math.round(v / n)), got = mf.background_color.match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16)); ok(n > 100 && got.every((v, i) => Math.abs(v - want[i]) <= 3), `splash colour ${mf.background_color} = the edge of the icon's tile, rgb(${want}), so the icon sits on its own colour`); } eq(bg, mf.theme_color, 'the default look already ends in that colour, so no band shows'); }
   });
 
   // the phone's bars, as the Android app reports them: set on the root element (css/safe-zone.css reads them there first)
@@ -752,17 +796,17 @@ function checkLayout(label) {
     [919, 412, 24, 24, 66, 0, 30, 30, 352], [919, 412, 24, 24, 0, 66, 30, 30, 352], [919, 412, 24, 0, 66, 48, 30, 6, 376], [640, 360, 24, 24, 48, 0, null, null, 278], 
     // too narrow for the middle and a board you can tap: the side without the bar gives way; the last pair is the space then left and right
     [568, 320, 24, 24, 48, 0, null, null, 244, [48, 10]], [568, 320, 24, 24, 0, 48, null, null, 244, [10, 48]], [600, 340, 24, 24, 48, 0, null, null, 270, [48, 16]], [600, 340, 24, 24, 0, 48, null, null, 270, [16, 48]]])
-    await t(`safe zone ${w}\u00d7${h}, bars ${top} on top, ${bottom} at the bottom${left || right ? `, ${left} on the left, ${right} on the right` : ''}: the game, the Menu and the celebration keep clear, the board keeps its size`, async () => {
+    await t(`safe zone ${w}\u00d7${h}, bars ${top} on top, ${bottom} at the bottom${left || right ? `, ${left} on the left, ${right} on the right` : ''}: the game, the Menu and the solved card keep clear, the board keeps its size`, async () => {
       FAULTS = new Set();
       try {
         await open(w, h, fresh(), 31337);
         for (const [k, v] of Object.entries({ top, right, bottom, left })) W.document.documentElement.style.setProperty('--safe-area-inset-' + k, v + 'px');
-        W.dispatchEvent(new W.Event('resize')); await sleep(60);
-        const side = w > h, near = (a, b, m) => ok(Math.abs(a - b) <= .6, `${m}: ${a.toFixed(1)}, expected ${b}`), pad = rect($('pad')), b = rect($('board')), all = qa('.icon,#bar,#board,#msg,.tool,.dig').map(rect);
+        W.dispatchEvent(new W.Event('resize')); await sleep(60); await new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+        const side = w > h, near = (a, b, m) => ok(Math.abs(a - b) <= .6, `${m}: ${a.toFixed(1)}, expected ${b}`), pad = rect($('pad')), b = rect($('board')), all = qa('#app .icon,#bar,#board,#msg,.tool,.dig').map(rect);
         // upright the header and the keys sit exactly on the safe zone; sideways the board does, and the column is somewhere inside it
         // (null: too narrow for a board as tall as the screen allows; it sits in the middle of the height instead)
         if (st === null) near(b.top - (top + 6), h - bottom - 6 - b.bottom, 'the board in the middle, top to bottom');
-        else { near(side ? b.top : rect(q('.top')).top, st, 'distance on top'); near(h - (side ? b.bottom : pad.bottom), sb, 'distance at the bottom'); }
+        else { near(side ? b.top : rect(q('#app .top')).top, st, 'distance on top'); near(h - (side ? b.bottom : pad.bottom), sb, 'distance at the bottom'); }
         const [gl, gr] = [Math.min(...all.map(r => r.left)), w - Math.max(...all.map(r => r.right))]; if (free) { near(gl, free[0], 'space on the left'); near(gr, free[1], 'space on the right'); } else ok(Math.abs(gl - gr) <= 1, `the game is not in the middle: ${gl.toFixed(1)} free on the left, ${gr.toFixed(1)} on the right`);
         ok(all.every(r => r.top >= (st ?? top + 6) - .6 && r.bottom <= h - (sb ?? bottom + 6) + .6 && r.left >= Math.max(8, left) - .6 && r.right <= w - Math.max(8, right) + .6), 'a part leaves the safe zone');
         for (const [i, r] of all.entries()) ok(!all.slice(i + 1).some(x => overlap(r, x)), 'two parts overlap');
@@ -773,20 +817,18 @@ function checkLayout(label) {
         if (!side) {
           const big = w >= 900, [ot, ob] = big ? [22, 24] : h <= 620 ? [6, 8] : [8, 10], gap = big ? 14 : w <= 300 || h <= 620 ? 6 : h <= 700 ? 7 : 8, old = W.document.createElement('style');
           old.textContent = `#app{container:none!important;--gap:${gap}px!important;padding-top:${Math.max(ot, top)}px!important;padding-bottom:${Math.max(ob, bottom)}px!important}`;
-          W.document.head.append(old); await sleep(30); was = rect($('board')).width; ok(Math.abs(rect(q('.top')).top - Math.max(ot, top)) < .6, 'the old spacing was not measured'); old.remove(); await sleep(30);
+          W.document.head.append(old); await sleep(30); was = rect($('board')).width; ok(Math.abs(rect(q('#app .top')).top - Math.max(ot, top)) < .6, 'the old spacing was not measured'); old.remove(); await sleep(30);
         }
         ok(b.width >= was - .6, `board ${b.width.toFixed(1)}px, with the old spacing ${was.toFixed(1)}`);
-        ok(qa('.tool,.dig,.icon').every(e => rect(e).height >= 40 && rect(e).width >= 28), 'a key is too small to tap');
-        ok(qa('#bar b,#bar small,.tool span,.dig b,.dig small').every(e => e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(e.closest('#bar div,.tool,.dig')), 1)), 'a text is cut off');
+        ok(qa('.tool,.dig,#app .icon').every(e => rect(e).height >= 40 && rect(e).width >= 28), 'a key is too small to tap');
+        for (const e of qa('#bar b,#bar small,.tool span,.dig b,.dig small')) ok(e.scrollWidth <= e.clientWidth + 1 && inside(rect(e), rect(e.closest('#bar div,.tool,.dig')), 1), `"${e.textContent}" is cut off (${e.scrollWidth} in ${e.clientWidth})`);
         await menu();
         const m = rect($('menu')), full = m.width === w && m.height === h, title = rect($('menuTitle')), x = rect($('menuClose'));
-        if (full) { near(title.top, st, 'the Menu\u2019s title row from the top'); ok(parseFloat(W.getComputedStyle(q('#menu .sheet')).paddingBottom) === bottom + 48, 'room under the Menu\u2019s last line'); const sh = q('#menu .sheet'); q('#mt-rules').click(); await sleep(20); sh.scrollTop = 200; await sleep(20); near(rect(q('.mtabs')).top, top, 'the Menu\u2019s tabs, scrolled, stop at the top bar'); }
+        if (full) { near(title.top, st, 'the Menu\u2019s title row from the top'); ok(parseFloat(W.getComputedStyle(q('#menu .sheet')).paddingBottom) === bottom + 28, 'room under the Menu\u2019s last line'); const sh = q('#menu .sheet'); q('#mt-rules').click(); await sleep(20); sh.scrollTop = 200; await sleep(20); near(rect(q('.mtabs')).top, top, 'the Menu\u2019s tabs, scrolled, stop at the top bar'); }
         else ok(Math.abs(m.left - (w - m.right)) <= 1 && m.top >= Math.max(12, st) - .6 && m.bottom <= h - Math.max(12, sb) + .6 && m.left >= Math.max(12, left) - .6 && m.right <= w - Math.max(12, right) + .6, `the Menu popup leaves the safe zone or the middle (${[m.left, m.top, m.right, m.bottom].map(Math.round)})`);
         ok(x.top >= top && x.right <= w - right, 'the Menu\u2019s X is under a bar');
         await closeMenu();
-        W.__jl.celebrate({ title: 'New best!', line: 'Expert \u00b7 No. 4\u20110123456789', text: '1:12:34', rc: '#5fe0a8', art: '<svg viewBox="0 0 64 64"></svg>', sub: ['2 hints used', 'best Expert time 1:12:34'] }); await sleep(30);
-        const c = qa('#cel .art,#celTitle,#celLine,#celAmt,#celSub span,#cel .hint').map(rect); ok(c.every(r => r.top >= top && r.bottom <= h - bottom), `the celebration runs under a bar (${Math.min(...c.map(r => r.top)).toFixed(0)} to ${Math.max(...c.map(r => r.bottom)).toFixed(0)})`);
-        $('cel').click();
+        await solve(); const dn = rect($('done')); ok(dn.top >= top && dn.bottom <= h - bottom + .5 && dn.left >= left && dn.right <= w - right && !overlap(dn, rect($('board'))), 'the solved card runs under a bar or over the board');
       } finally { var f = [...FAULTS]; FAULTS = null; }
       if (f.length) throw new Error(f.join('; '));
     });
@@ -798,7 +840,7 @@ function checkLayout(label) {
       let last = null;
       for (let w = 560; w <= 700; w += 4) {
         frame.style.width = w + 'px'; await sleep(8);
-        const b = rect($('board')), c = rect(q('.top')), l = c.left, r = w - b.right, m = `${w}x${h}, bar on the ${at}: `;
+        const b = rect($('board')), c = rect(q('#app .top')), l = c.left, r = w - b.right, m = `${w}x${h}, bar on the ${at}: `;
         ok(W.innerWidth === w && l >= (at === 'left' ? 48 : 10) - .6 && r >= (at === 'right' ? 48 : 10) - .6, m + `${l} and ${r} free at the sides`);
         ok(b.width >= Math.min(270, h - 60, w - 48 - 10 - 266) - .6, m + `board only ${b.width}px`); ok(c.width >= 249.4, m + `column only ${c.width}px`);
         if (w >= 632) ok(Math.abs(l - r) <= 1, m + `not in the middle, ${l} and ${r}`);
@@ -848,11 +890,7 @@ function checkLayout(label) {
       await click('pauseBtn'); checkLayout('paused'); await click('resume');
       const s = sol();
       for (const i of empties()) if (G().vals[i] !== s[i]) { await tap(i); await pad(s[i]); }
-      await idle(); ok(G().done, 'solved');
-      await sleep(30); ok(!$('cel').hidden, 'the celebration shows');
-      for (const e of qa('#cel .art, #celTitle, #celLine, #celAmt, #celSub span, #cel .hint')) ok(inside(rect(e), { left: 0, top: 0, right: W.innerWidth, bottom: W.innerHeight }), `celebration: "${e.textContent || 'the picture'}" leaves the screen`);
-      ok(rect($('celTitle')).width >= .8 * (rect(q('#cel .box')).width - 36), `celebration: the title has only ${rect($('celTitle')).width.toFixed(0)}px of a ${rect(q('#cel .box')).width.toFixed(0)}px box`);
-      for (const e of qa('#celTitle, #celAmt')) ok(e.scrollWidth <= e.clientWidth + .5, `celebration: "${e.textContent}" is cut off`);
+      await idle(); ok(G().done && !$('done').hidden, 'solved');
       checkLayout('solved');
       for (const th of ['ink', 'paper']) { W.__jl.S.theme = th; W.document.documentElement.dataset.theme = th; checkLayout(th); }
       await menu();
@@ -876,27 +914,6 @@ function checkLayout(label) {
   }
 
   await new Promise(r => { frame.onload = r; frame.src = 'about:blank'; });   // unload the app before putting the saved game back
-  await t('celebration at 355 wide: the title and amount stay on one line; a small line may wrap, but never leaves one word alone', async () => {
-    await open(355, 640);
-    // the words of an element grouped by the line they sit on
-    const rows = x => {
-      const out = new Map(), tw = W.document.createTreeWalker(x, 4), rg = W.document.createRange();
-      for (let n; (n = tw.nextNode());) for (const m of n.data.matchAll(/\S+/g)) {
-        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
-        const top = Math.round(rg.getBoundingClientRect().top / 4); out.set(top, (out.get(top) || 0) + 1);
-      }
-      return [...out.values()];
-    };
-    for (const o of [{ title: 'New best!', line: 'Expert \u00b7 No. 9999-9999', text: '1:59:59', sub: ['12 hints used', 'best Expert time 1:59:59'], rc: '#5fe0a8' }]) {
-      W.__jl.celebrate(o); await sleep(30);
-      for (const id of ['celTitle', 'celAmt']) { const x = $(id); ok(x.scrollWidth <= x.clientWidth + .5 && rows(x).length === 1, `${id} "${x.textContent}" on one line (${W.getComputedStyle(x).fontSize})`); }
-      for (const x of [$('celLine'), ...qa('#celSub span')]) {
-        const r = rows(x), words = r.reduce((a, b) => a + b, 0);
-        ok(x.scrollWidth <= x.clientWidth + .5 && (words < 2 || r.every(n => n >= 2)), `"${x.textContent}": no lone word (${r.join(' + ')})`);
-      }
-      $('cel').click(); ok($('cel').hidden, 'closed');
-    }
-  });
 
   restore();
   const pass = results.filter(Boolean).length;

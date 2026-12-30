@@ -1,0 +1,86 @@
+/* ---------- the garden: the view in the round window and the one behind the board. js/garden.js draws both and says how each part moves ---------- */
+.garden{overflow:hidden;contain:strict}
+.garden .still{position:absolute;inset:0;display:block}
+.garden .mv{position:absolute;display:block;overflow:visible;pointer-events:none}
+.garden .g-tree{transform-origin:50% 100%}
+.garden .fill{position:absolute;left:0;right:0;bottom:0}
+.garden .g-wv.set{animation:none}   /* behind the board: nobody sees it */
+.garden .more{display:none}
+.garden .glow{position:absolute;display:none;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--g) 55%,transparent),transparent)}
+/* still while nobody can see it: the Menu is open, the game is paused or the page is hidden (js/app.js sets the class) */
+.rest .garden .mv{animation-play-state:paused!important}
+/* reduced motion: nothing moves, and nothing hangs in the air on its way down */
+@media (prefers-reduced-motion:reduce){.garden .mv{animation:none!important}.garden .g-fall{display:none!important}.garden .g-gl{opacity:.6}}
+.fast .garden .g-fall{display:none!important}
+
+/* behind the board */
+#scene{position:fixed;inset:0;background:var(--bg)}
+#scene[hidden]{display:none}
+#behind{position:absolute;inset:0}
+#veil{position:absolute;inset:0;pointer-events:none;transition:opacity 1.4s;
+  background:linear-gradient(color-mix(in srgb,var(--veil) 80%,transparent),transparent 130px,transparent 72%,color-mix(in srgb,var(--veil) 82%,transparent) 88%,var(--veil)),color-mix(in srgb,var(--veil) var(--dim-by),transparent)}
+:root,[data-theme=jade]{--veil:#07110d;--dim-by:25%;--wall:radial-gradient(75% 46% at 50% 45%,#2a6a50 0,#14392c 55%,#07110d 100%);--wall0:#07110d}
+[data-theme=ink]{--veil:#0b0a14;--dim-by:22%;--wall:radial-gradient(75% 46% at 50% 45%,#43327a 0,#221a40 55%,#0b0a14 100%);--wall0:#0b0a14}
+[data-theme=paper]{--veil:#f7f2e6;--dim-by:14%;--wall:radial-gradient(75% 46% at 50% 45%,#fffdf6 0,#f5eedd 55%,#e6dcc6 100%);--wall0:#e6dcc6}
+@media (orientation:landscape){#veil{background:linear-gradient(color-mix(in srgb,var(--veil) 45%,transparent),transparent 22%,transparent 78%,color-mix(in srgb,var(--veil) 70%,transparent)),color-mix(in srgb,var(--veil) var(--dim-by),transparent)}}
+/* solved: the garden wakes up, its light comes through and more petals, leaves or fireflies are about */
+#scene.awake #veil{opacity:.45}
+.fast #veil{transition:none}
+#scene.awake .more{display:block}
+#scene.awake .glow{display:block;animation:wake 1.4s ease-out both}
+@keyframes wake{from{opacity:0}}
+
+/* ---------- the main screen: a round window in a wall, one garden for each level ---------- */
+#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:var(--wall);
+  padding:var(--safe-top) max(10px,var(--safe-side)) max(14px,var(--safe-bottom));touch-action:pan-y;overflow:hidden}
+#home[hidden],#app[hidden]{display:none}
+#home .top{width:100%;max-width:580px}
+#homeIn{flex:1;width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#home h2{margin:clamp(4px,2dvh,22px) 0 0;font:400 clamp(17px,6vw,25px)/1.1 Bungee,sans-serif;color:var(--gold2)}
+#homeSay{margin:6px 0 0;font:400 15px/1.3 Rubik,sans-serif;color:var(--tint)}
+#winBox{flex:0 1 420px;width:100%;min-height:110px;margin:clamp(8px,3dvh,34px) 0 clamp(8px,2.6dvh,28px);container-type:size;display:grid;place-items:center;position:relative}
+#win{position:relative;width:min(88cqw,100cqh,400px);aspect-ratio:1;cursor:grab;border-radius:50%;touch-action:pan-y;}
+#win::before{content:"";position:absolute;inset:3.5% 2% .5%;border-radius:50%;background:#000;opacity:.34;transform:translateY(2%)}
+[data-theme=paper] #win::before{background:#6b5233;opacity:.3}
+#win:active{cursor:grabbing}
+#views{position:absolute;inset:8.33%;border-radius:50%;overflow:hidden;contain:strict;background:var(--wall0)}
+#track{position:absolute;inset:0;transition:transform .42s cubic-bezier(.25,.8,.3,1)}
+#track.drag,.fast #track{transition:none}
+#track .garden{position:absolute;top:0;width:100%;height:100%}
+#track .garden[hidden]{display:none}
+#win .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.step{width:44px;height:44px;border-radius:50%;display:none;place-items:center;color:var(--acc);background:var(--solid);border:1px solid color-mix(in srgb,var(--acc) 45%,transparent)}
+.step svg{width:22px;height:22px}
+@media (hover:hover){.step{display:grid}.step:disabled{visibility:hidden}}   /* a mouse has no swipe */
+#homeLv{margin:0;font:400 clamp(24px,8.4vw,34px)/1 Bungee,sans-serif;color:var(--ink)}
+#homeLine{margin:8px 0 0;font:400 16px/1.3 Rubik,sans-serif;color:var(--tint)}
+#dots{display:flex}
+#steps{display:flex;align-items:center;gap:8px;margin:clamp(4px,1.5dvh,14px) 0 clamp(6px,1.7dvh,16px)}
+#dots button{width:32px;height:40px;display:grid;place-items:center;border-radius:12px}
+#dots i{width:9px;height:9px;border-radius:9px;background:color-mix(in srgb,var(--ink) 32%,transparent);transition:width .25s,background .25s}
+#dots [aria-checked=true] i{width:26px;background:var(--gold)}
+#homeGo{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.gold{display:flex;gap:9px;align-items:center;justify-content:center;min-width:min(220px,100%);max-width:100%;min-height:54px;padding:8px 26px;border-radius:30px;font:400 18px/1.1 Bungee,sans-serif;color:#3a2508;background:linear-gradient(#ffe39a,#f5c451);box-shadow:0 5px 0 #a8761c,0 12px 20px #0005;transition:transform .1s,box-shadow .1s}
+.gold svg{flex:none;width:18px;height:18px}
+.gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12px #0005}
+.line{min-height:44px;padding:6px 20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);font:600 15px/1.2 Rubik,sans-serif;color:var(--tint)}
+.line:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+#homeNew.none{visibility:hidden}   /* keeps its place, so nothing jumps from level to level */
+#homeAsk{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--wall0) 72%,transparent)}
+#homeAsk[hidden]{display:none}
+#homeAsk .card{animation:rise .24s ease-out}
+.pair{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+/* on its side: the window on the left, the words on the right */
+@media (orientation:landscape) and (max-height:620px),(min-width:900px) and (min-aspect-ratio:4/3){
+  #homeIn{display:grid;grid-template-columns:minmax(0,min(46vw,680px,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 44px))) minmax(0,360px);grid-template-rows:1fr repeat(5,max-content) 1fr;column-gap:clamp(18px,5vw,56px);justify-content:center;justify-items:center}
+  #homeIn>*{grid-column:2}
+  #home h2{grid-row:2;margin:0;font-size:clamp(17px,5.5dvh,28px)}#homeSay{display:none}#homeSay.told{display:block;grid-row:7;align-self:start}
+  #winBox{grid-column:1;grid-row:1/-1;height:100%;min-height:0;margin:0}#win{width:min(100cqw,100cqh)}
+  #homeLv{grid-row:3;margin-top:clamp(6px,3dvh,18px);font-size:clamp(22px,8dvh,40px)}#homeLine{grid-row:4;margin-top:5px;font-size:15px}#steps{grid-row:5;margin:clamp(0px,1.4dvh,14px) 0 clamp(2px,1.8dvh,18px)}#homeGo{grid-row:6;gap:10px}
+}
+@media (max-height:620px){.gold{min-height:46px}}
+@media (orientation:landscape) and (max-height:360px){#homeGo{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}#homeNew.none{display:none}.gold{min-width:0;padding:6px 20px;font-size:16px}.line{padding:6px 14px}}
+@media (max-height:560px) and (orientation:portrait){#homeGo{gap:9px}.gold{min-height:46px}.line{min-height:40px}#dots button{height:32px}#homeSay{margin-top:3px}}
+@media (min-width:900px) and (min-height:1000px) and (max-aspect-ratio:4/3){#winBox{flex-basis:520px}#win{width:min(88cqw,100cqh,500px)}#home h2{font-size:32px}#homeLv{font-size:42px}#homeLine,#homeSay{font-size:19px}}
+@media (prefers-reduced-motion:reduce){#track,#dots i,#homeAsk .card,#veil,#scene.awake .glow,.gold{transition:none!important;animation:none!important}}

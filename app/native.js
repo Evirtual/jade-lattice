@@ -11,12 +11,11 @@
     dispatchEvent(new Event('resize'));
   };
   window.appBars();
-  // Back closes the Menu, then the celebration; on the puzzle it leaves the app (the puzzle and the clock are already saved)
+  // Back closes the Menu or a question, goes from the puzzle to the main screen, and from there leaves the app (everything is already saved)
   window.appBack = () => {
     const dlg = document.querySelector('dialog[open]');
     if (dlg) { if (dlg.dispatchEvent(new Event('cancel', { cancelable: true }))) dlg.close(); return 'closed'; }
-    const cel = document.getElementById('cel');
-    if (cel && !cel.hidden) { cel.click(); return 'celebration'; }
+    if (window.gameBack?.()) return 'back';
     cap.nativePromise('App', 'minimizeApp', {}); return 'left';
   };
   cap.addListener('App', 'backButton', () => window.appBack());
