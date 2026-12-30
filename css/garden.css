@@ -58,10 +58,10 @@
 #dots i{width:9px;height:9px;border-radius:9px;background:color-mix(in srgb,var(--ink) 32%,transparent);transition:background .25s}
 #dots [aria-checked=true] i{width:26px;background:var(--gold)}
 #homeGo{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
-.gold{display:flex;gap:9px;align-items:center;justify-content:center;min-width:min(220px,100%);max-width:100%;min-height:54px;padding:8px 26px;border-radius:30px;font:400 18px/1.1 Bungee,sans-serif;color:#3a2508;background:linear-gradient(#ffe39a,#f5c451);box-shadow:0 5px 0 #a8761c,0 12px 20px #0005;transition:transform .1s}
-#home:not(.set) .gold{background:#fad475;box-shadow:0 5px 0 #a8761c}   /* the first picture: shading and a soft shadow are slow to draw the first time, and come right after it */
-.gold svg{flex:none;width:18px;height:18px}
-.gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12px #0005}
+button.gold{display:flex;gap:9px;align-items:center;justify-content:center;min-width:min(220px,100%);max-width:100%;min-height:54px;padding:8px 26px;border-radius:30px;font:400 18px/1.1 Bungee,sans-serif;color:#3a2508;background:linear-gradient(#ffe39a,#f5c451);box-shadow:0 5px 0 #a8761c,0 12px 20px #0005;transition:transform .1s}
+#home:not(.set) button.gold{background:#fad475;box-shadow:0 5px 0 #a8761c}   /* the first picture: shading and a soft shadow are slow to draw the first time, and come right after it */
+button.gold svg{flex:none;width:18px;height:18px}
+button.gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12px #0005}
 .line{min-height:44px;padding:6px 20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);font:600 15px/1.2 Rubik,sans-serif;color:var(--tint)}
 .line:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
 #homeNew.none{visibility:hidden}   /* keeps its place, so nothing jumps from level to level */
@@ -78,8 +78,8 @@
   #winBox{grid-column:1;grid-row:1/-1;height:100%;min-height:0;margin:0}#win{width:min(100cqw,100cqh)}
   #homeLv{grid-row:3;margin-top:clamp(6px,3dvh,18px);font-size:clamp(22px,8dvh,40px)}#homeLine{grid-row:4;margin-top:5px;font-size:15px}#steps{grid-row:5;margin:clamp(0px,1.4dvh,14px) 0 clamp(2px,1.8dvh,18px)}#homeGo{grid-row:6;gap:10px}
 }
-@media (max-height:620px){.gold{min-height:46px}}
-@media (orientation:landscape) and (max-height:360px){#homeGo{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}#homeNew.none{display:none}.gold{min-width:0;padding:6px 20px;font-size:16px}.line{padding:6px 14px}}
-@media (max-height:560px) and (orientation:portrait){#homeGo{gap:9px}.gold{min-height:46px}.line{min-height:40px}#dots button{height:32px}#homeSay{margin-top:3px}}
+@media (max-height:620px){button.gold{min-height:46px}}
+@media (orientation:landscape) and (max-height:360px){#homeGo{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}#homeNew.none{display:none}button.gold{min-width:0;padding:6px 20px;font-size:16px}.line{padding:6px 14px}}
+@media (max-height:560px) and (orientation:portrait){#homeGo{gap:9px}button.gold{min-height:46px}.line{min-height:40px}#dots button{height:32px}#homeSay{margin-top:3px}}
 @media (min-width:900px) and (min-height:1000px) and (max-aspect-ratio:4/3){#winBox{flex-basis:520px}#win{width:min(88cqw,100cqh,500px)}#home h2{font-size:32px}#homeLv{font-size:42px}#homeLine,#homeSay{font-size:19px}}
-@media (prefers-reduced-motion:reduce){#win>*,#track,#dots i,#homeAsk .card,#veil,#scene.awake .glow,.gold{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){#win>*,#track,#dots i,#homeAsk .card,#veil,#scene.awake .glow,button.gold{transition:none!important;animation:none!important}}

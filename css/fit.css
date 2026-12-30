@@ -90,7 +90,7 @@
   .tool{height:60px;font-size:14px}.tool svg{width:25px;height:25px}
   #pad{gap:8px}.dig{height:68px}.dig b{font-size:30px}.dig small{font-size:11px}
 }
-@media (max-width:300px){#done .pair{flex-direction:column}#done .gold{font-size:15px}}
+@media (max-width:300px){#done .pair{flex-direction:column}#done button.gold{font-size:15px}}
 @media (max-height:620px) and (orientation:portrait){#done{padding:6px 14px 9px;gap:5px}}
 /* keys beside the board: the name would stand on the open sky, so it gets the same solid ground as the bar under it */
 @media (orientation:landscape) and (max-height:620px) and (min-aspect-ratio:4/3),(min-width:900px) and (min-height:621px) and (min-aspect-ratio:4/3){

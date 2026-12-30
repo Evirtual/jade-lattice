@@ -279,6 +279,21 @@ function checkLayout(label) {
     ok(cell(i).classList.contains('clash') && cell(gi).classList.contains('clash'), 'clash marked on both');
   });
 
+  await t('message: a hint, a wrong digit and a right one only change its colour and border, never its size or background, in all three looks', async () => {
+    const PROPS = ['height', 'width', 'display', 'padding', 'borderRadius', 'backgroundColor', 'backgroundImage', 'boxShadow', 'fontSize', 'fontFamily', 'transform'], PILL = ['height', 'padding', 'borderRadius', 'backgroundColor', 'backgroundImage', 'boxShadow', 'fontSize'];
+    for (const th of ['jade', 'ink', 'paper']) for (const [w, h] of [[375, 812], [844, 390]]) {
+      await open(w, h, fresh({ theme: th, opts: { check: true, auto: true, same: true, peers: true } }));
+      let pill = '';   // with nothing to say the pill is empty and hidden
+      const look = () => { const m = W.getComputedStyle($('msg')), s = W.getComputedStyle($('msg').firstElementChild); return JSON.stringify([PROPS.map(p => p + ' ' + m[p]), PILL.map(p => p + ' ' + (p === 'height' && !txt('msg') ? pill : s[p]))]); }, at = `${th} ${w}: `;
+      eq(txt('msg'), 'Tap a cell, then a digit', at + 'plain'); pill = W.getComputedStyle($('msg').firstElementChild).height; const plain = look();
+      const [i, k, n] = empties(); await tap(i); await click('hint'); ok(/^\d in row/.test(txt('msg')) && $('msg').className === 'gold', at + 'a hint'); eq(look(), plain, at + 'after a hint');
+      ok(W.getComputedStyle($('msg')).color !== W.getComputedStyle($('app')).color, at + 'a hint has its own colour');
+      await tap(k); const bad = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => d !== sol()[k] && q(`.dig[data-d="${d}"]`).getAttribute('aria-disabled') !== 'true'); await pad(bad); eq($('msg').className, 'bad', at + 'a wrong digit: ' + txt('msg')); eq(look(), plain, at + 'after a wrong digit');
+      await tap(n); await pad(sol()[n]); eq(look(), plain, at + 'after a right digit');
+      $('msg').className = 'good'; eq(look(), plain, at + 'the green one');
+    }
+  });
+
   await t('hint: fills the picked cell with its digit, is counted and marked; undo keeps the count; no pick takes the easiest cell', async () => {
     await open(412, 915);
     const e = empties(), i = e[5];
