@@ -673,7 +673,7 @@ function pour() {
   if (fast) { while (pieces.length) piece(); return; }
   if (pouring) return;
   pouring = true;
-  const next = () => { if (pieces.length) { piece(); frames(next); } else pouring = false; };
+  const next = () => { const t = performance.now(); while (pieces.length && performance.now() - t < 3) piece(); if (pieces.length) frames(next); else pouring = false; };   // as many at a time as the phone manages
   frames(next);
 }
 // while the main screen waits, the other levels get their puzzles, one after another

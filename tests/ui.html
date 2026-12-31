@@ -266,13 +266,13 @@ function checkLayout(label) {
     await tap(i); await pad(wrongFor(i));
     ok(!cell(i).classList.contains('wrong'), 'check off: not marked'); eq(txt('vMist'), 'Not checked', 'bar says so'); eq(G().mistakes, 0, 'not counted');
     await menu('play');
-    ok(/^Only a digit twice/.test(txt('optCheckNote')), txt('optCheckNote'));
+    ok(/^Only a digit twice/.test(txt('optCheckNote')), `the note under the switch: "${txt('optCheckNote')}", Menu open: ${$('menu').open}`);
     $('optCheck').click(); await sleep(10);
     eq($('optCheck').getAttribute('aria-checked'), 'true', 'switch on'); ok(/^Wrong digits turn red/.test(txt('optCheckNote')), 'note says on');
     await closeMenu();
     ok(cell(i).classList.contains('wrong'), 'the wrong digit now shows red'); eq(txt('vMist'), '0', 'earlier digit not counted');
     const k = e[1]; await tap(k); await pad(wrongFor(k));
-    eq(G().mistakes, 1, 'counted'); eq(txt('vMist'), '1', 'bar'); ok(/not right here$/.test(txt('msg')), txt('msg'));
+    eq(G().mistakes, 1, 'counted'); eq(txt('vMist'), '1', 'bar'); ok(/not right here$/.test(txt('msg')), `the message: "${txt('msg')}", main screen: ${W.__jl.home}, picked: ${G().sel} of ${k}, errors: ${errors.join()}`);
     await tap(k); await pad(sol()[k]); ok(!cell(k).classList.contains('wrong'), 'fixed');
     // a clash: the same digit as a given in the same row
     const r = E().ROW(i), gi = givens().find(x => E().ROW(x) === r);
