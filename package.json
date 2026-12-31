@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test tests/engine.test.mjs",
     "test:ui": "arcade-kit test-ui",
+    "test:touch": "node tests/touch.mjs",
     "serve": "arcade-kit serve 5194",
     "kit": "arcade-kit sync",
     "precache": "arcade-kit precache"

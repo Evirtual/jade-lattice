@@ -509,6 +509,16 @@ function softly(f) {
   const t = fading = document.startViewTransition(f);
   t.ready.catch(() => {}); t.finished.finally(() => { if (fading === t) fading = null; });
 }
+// While one level fades into the next the browser shows a picture of the page, and a press lands on the page itself:
+// the press ends the fade, and goes to the button that is there
+let caught = false;
+document.addEventListener('pointerdown', e => { caught = !!fading && e.target === document.documentElement; if (caught) fading.skipTransition(); }, true);
+document.addEventListener('click', e => {
+  if (!caught) return;
+  caught = false; if (e.target !== document.documentElement) return;
+  const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('button');
+  if (b && !b.disabled) { b.focus({ preventScroll: true }); b.click(); }
+}, true);
 function choose(i) {
   const lv = E.ORDER[Math.max(0, Math.min(3, i))];
   if (lv === pick || way || waiting) return;
@@ -594,7 +604,7 @@ function pass(to) {
 function landed() {
   const { to, list } = way, app = $('app');
   way = null; home = !to;
-  $('home').hidden = !home; app.classList.toggle('shut', home); app.classList.remove('way'); reach(!home); $('homeIn').inert = false;
+  $('home').hidden = !home; app.classList.toggle('shut', home); app.classList.remove('way'); reach(!home); $('homeIn').inert = false; holdSwipes();
   if (home) { show(); $('play').focus({ preventScroll: true }); soon(500); } else { if (busy) busy = false; swapped = true; render(); placeScene(); syncClock(); }
   list.forEach(a => a.cancel());
   statusBar(menuOpen() ? menuTop() : topColour()); syncBack();
@@ -794,6 +804,10 @@ $('homeAsk').addEventListener('click', e => { if (e.target === $('homeAsk')) ask
 $('prev').onclick = () => choose(E.ORDER.indexOf(pick) - 1);
 $('next').onclick = () => choose(E.ORDER.indexOf(pick) + 1);
 $('dots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(E.ORDER.indexOf(b.dataset.lv)); });
+// a swipe there is never scrolling: else the browser lets it roll out, and loses a tap that comes right after it
+const noRoll = e => { if (home && e.cancelable && !menuOpen()) e.preventDefault(); };
+const holdSwipes = () => document[home ? 'addEventListener' : 'removeEventListener']('touchmove', noRoll, { passive: false });   // only there: in the game it would slow scrolling in the Menu
+holdSwipes();
 document.addEventListener('pointerdown', dragStart);
 for (const [t, f] of [['pointermove', dragMove], ['pointerup', dragEnd], ['pointercancel', dragEnd]]) document.addEventListener(t, f);
 function openMenu() { if (way || waiting) return; if (!made) { makeBoard(); show(); } confirmStats(false); openTab = 'play'; showTab('play'); $('menu').showModal(); statusBar(menuTop()); syncClock(); rest(); syncBack(); }

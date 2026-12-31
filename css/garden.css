@@ -27,8 +27,9 @@
 
 /* ---------- the main screen: the game itself, with its puzzle in view. Only the bottom differs: a level to choose where the game has its keys.
    js/app.js puts the measured place in --i* ---------- */
-#home{position:fixed;inset:0;pointer-events:none}
+#home{position:fixed;inset:0;z-index:1;pointer-events:none}   /* over the game screen, which comes later in the page; a press beside the buttons goes through to the puzzle */
 #home[hidden]{display:none}
+html:has(#app.shut){touch-action:pan-y}   /* a swipe to the side changes the level, also while one fades into the next: the browser must not take it for scrolling */
 #homeIn{position:absolute;left:var(--ix);top:var(--iy);width:var(--iw);height:var(--ih);display:grid;grid-template:100%/100%;place-items:center;container-type:size;text-align:center}
 /* how far the arrows (--in) and Play (--go) stand in from the board's edges: each arrow is in the middle of its outer box, a third of the board wide */
 #homeBox{--in:calc(100cqw / 6 - 22px);--go:calc(100cqw / 6 - 22px);display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
@@ -51,8 +52,9 @@
 #homeGo .gold{flex:1;min-width:0;min-height:58px;padding:6px 22px 10px;border-radius:16px;font-size:20px;box-shadow:inset 0 -4px 0 #b9862a,0 6px 14px #0004}
 #homeGo .gold:active{box-shadow:inset 0 -2px 0 #b9862a,0 3px 8px #0004}
 #homeGo:has(#homeNew:not(.none)) .gold{gap:6px;padding-left:8px;padding-right:8px;font-size:16px}#homeGo:has(#homeNew:not(.none)) .gold svg{width:14px;height:14px}
-#homeNew{flex:none;min-height:52px;padding:6px 9px;font-size:14px;white-space:nowrap;border-radius:16px;background:color-mix(in srgb,var(--deep) 90%,transparent)}#homeNew.none{display:none}
-@container (max-width:330px){#homeGo:has(#homeNew:not(.none)) .gold svg,#homeNew span{display:none}#homeNew{padding:6px 11px}}
+#homeNew{flex:none;min-height:52px;padding:6px 15px;font-size:14px;white-space:nowrap;border-radius:16px;background:color-mix(in srgb,var(--deep) 90%,transparent)}#homeNew.none{display:none}
+@container (max-width:330px){#homeGo:has(#homeNew:not(.none)) .gold svg,#homeNew span{display:none}}
+@container (max-width:380px){#homeGo:has(#homeNew:not(.none)) .gold svg{display:none}}
 /* little room: the line beside the name, everything closer together */
 @container (max-height:235px){#homeBox{gap:6px}#homeName{gap:7px}#homeLv{font-size:26px}#homeGo{margin-top:6px}#homeGo .gold,#homeNew{min-height:50px}}
 @container (max-height:196px){#homeLine span{display:none}#homeBox{gap:4px}#homeName{flex-direction:row;gap:10px}#homeLv{font-size:20px}#homeLine,#homeSay{padding:3px 10px;font-size:13px}.step,#dots button{height:40px}#homeGo{margin-top:2px;flex-wrap:nowrap}#homeGo .gold,#homeNew{min-height:44px}#homeGo .gold{font-size:15px;padding:4px 10px 7px}}
