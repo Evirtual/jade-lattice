@@ -1,81 +1,47 @@
+<div align="center">
+
+<img src="icon-192.png" width="112" alt="">
+
 # Jade Lattice
 
-Free-play Sudoku in one page. Every puzzle has exactly one solution, and four levels are graded by the solving
-techniques each puzzle needs, not only by how many digits are given. Works offline and installs as an app (PWA).
-Free to play: no money, no ads, nothing to buy. Your puzzle in progress, settings and statistics are kept on your
-device under their own storage key (`jadeLattice9`), separate from Nightcap 21, Velvet River 6, Chime Rush 40 and
-Lucky Foil 5.
+Sudoku with four levels and one solution each
 
-## The levels
+[![Tests](https://github.com/Evirtual/jade-lattice/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Evirtual/jade-lattice/actions/workflows/deploy.yml) [![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FEvirtual%2Fjade-lattice%2Fmain%2Fapp%2Fandroid%2Fapp%2Fbuild.gradle&search=versionName%20%22(%5B%5E%22%5D%2B)%22&replace=%241&label=version&color=2f9e74)](https://github.com/Evirtual/jade-lattice/commits/main) [![Play](https://img.shields.io/badge/play-in%20your%20browser-e0b450)](https://jadelattice.edgarasneverdauskas.com/) [![Android](https://img.shields.io/badge/android-test%20app-3a9a5b)](https://github.com/Evirtual/jade-lattice/releases/latest)
 
-| Level | Numbers to start | What the solve needs |
-| --- | ---: | --- |
-| Easy | 36–40 | singles only (a cell with one possible digit, or a digit with one possible cell) |
-| Medium | 30–35 | singles and at least one locked-candidates step (pointing or claiming) |
-| Hard | 26–31 | at least one naked or hidden pair or triple, nothing harder |
-| Expert | 22–28 | at least one X-Wing, Swordfish or XY-Wing, nothing harder |
+[**Play**](https://jadelattice.edgarasneverdauskas.com/) · [How it was made](https://articles.edgarasneverdauskas.com/arcade-jade-lattice/) · [More games](https://arcade.edgarasneverdauskas.com/)
 
-## How a puzzle is made
+</div>
 
-A seeded generator (seed from `crypto.getRandomValues`) fills a whole grid at random, then takes digits away in
-rotationally symmetric pairs, keeping a removal only if the puzzle still has exactly one solution. The game's own
-logical solver then works the puzzle the way a person would, always with the easiest technique that makes progress.
-A puzzle is kept only when its givens and the hardest technique it needed fit the level; otherwise another is made.
-The puzzle number (for example `3-0123456789`) is the level and the seed: the same number is always the same puzzle.
+Every puzzle is made fresh and has exactly one solution. The levels go by the thinking a puzzle needs, not only by how many numbers you start with.
 
-## The main screen and the garden
+Free, with no ads and nothing to buy. It works offline, and your progress stays on your device.
 
-The game opens on a round window that looks out on a garden: swipe (or use the arrows) between Easy, Medium, Hard and
-Expert. The view changes with the level, from day to a thin moon, and each look has its own garden. Each level keeps its
-own puzzle: "Carry on, 4:12" opens it where you left it, and only starting a new one at the same level asks first. The
-same garden lies behind the board while you play; Menu > Look turns it off. It stands still while the Menu is open, the
-game is paused, the page is hidden or reduced motion is on.
+## Levels
 
-## Playing
+<table>
+<tr><th width="160">Level</th><th width="200">Numbers to start</th><th width="480">What it takes</th></tr>
+<tr><td>Easy</td><td>36 to 40</td><td>One number at a time</td></tr>
+<tr><td>Medium</td><td>30 to 35</td><td>Seeing where a number must be in a box or row</td></tr>
+<tr><td>Hard</td><td>26 to 31</td><td>Pairs and triples</td></tr>
+<tr><td>Expert</td><td>22 to 28</td><td>X-Wing, Swordfish or XY-Wing</td></tr>
+</table>
 
-- Tap a cell, then a digit; tap the same digit again to take it out. **Notes** writes pencil marks instead; placing
-  a digit clears it from the notes in its row, column and box (can be turned off). **Undo** steps back one move.
-- The digit pad shows how many of each digit are left to place; a used-up digit can only be taken out again.
-- A digit repeated in a row, column or box is always marked (a plain clash). **Mistake check** is off unless you turn
-  it on; then digits that differ from the solution turn red, and each one placed while it is on counts as a mistake.
-  The bar says "Not checked" when it is off.
-- **Hint** fills the picked cell with its correct digit, or with no empty cell picked, the easiest one. Hinted cells
-  keep a dot, and every hint is counted (undoing a hint does not take it off the count).
-- The clock runs only while the puzzle is on screen: it stops when paused (which also hides the grid), while the Menu
-  is open, and while the app is in the background. A reload carries on with the same puzzle, notes, undo steps and clock.
-- When it is solved a light passes over the board, the garden wakes up and a card shows your time; reduced motion turns the motion off.
-- Menu tabs: **Play** (the puzzle in play, back to the main screen, mistake check, clearing notes, your record),
-  **Look** (Jade, Ink or Paper; the garden while you play; same-digit and row/column/box highlights), **Stats** (per level: played,
-  solved, best time without hints, hints used), **Rules**, **More** (reset statistics with a confirm step; the version line).
-- Keys: 1–9 place, arrows move, Backspace or Delete erase, N notes, Z (or Ctrl+Z) undo, H hint, P pause.
+## How to play
 
-## Files
+- Tap a cell, then a number. **Notes** writes small pencil marks instead.
+- **Undo** goes back one move, and **Hint** fills in one number.
+- Each level keeps its own puzzle, so you can carry on later.
+- Three looks, Jade, Ink and Paper, each with its own garden.
 
-- `index.html` (page), `css/app.css`, `css/fit.css` (sizes), `css/garden.css` and `js/garden.js` (the main screen and the garden, drawn as SVG), `js/engine.js` (generator, solver, grader, checks; no DOM), `js/app.js` (screen, Menu).
-- `privacy.html`: the privacy policy, linked from the Menu (More) and needed by Google Play
-- `app/`: the Android app, made from these same files (see `app/README.md`)
-- `sw.js`, `precache.json`, `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png`: offline cache and install.
-- `tools/icons.html` draws the icons (`?save` with `npm run serve` running writes them).
+## For developers
 
-## Tests
+Plain HTML, CSS and JavaScript, with no build step.
 
 ```
-npm test
+npm install
+npm run serve    # play it here
+npm test         # puzzles, solver
+npm run test:ui  # in a browser
 ```
 
-Engine tests with `node:test`: 40 puzzles per level each have exactly one solution, the one stored with them; givens
-are in range and rotationally symmetric; the logical solver finishes every one at exactly its level's technique tier;
-the same seed gives the same puzzle; the solver solves a known puzzle and refuses broken grids; and a sample of 25
-seeds per level is timed (median and slowest are printed).
-
-UI tests run in a browser: `npm run serve`, then open http://127.0.0.1:5194/tests/ui.html. They play the real app in
-a frame through a `?test`-only hook that picks the seed: a new game, entering digits and highlights, notes, undo,
-mistake check, hints, solving a puzzle end to end (with and without hints), a full but wrong grid, reload, a damaged
-save, each level from the Menu, keys, pause, statistics reset, Look, and layout at 355x640, 412x915 and 1280x800
-(no scrolling, nothing cut off or overlapping, the grid square and centred). Your saved game is put back afterwards.
-
-Shared tooling comes from [arcade-kit](https://github.com/Evirtual/arcade-kit), a dev dependency pinned to a release tag (`npm install` fetches it). The local server, the offline file list and the UI test runner run from the package, and the test-and-deploy pipeline is its reusable workflow. `sw.js` and `js/version.js` are copied in by `npm run kit`; do not edit them here, CI fails if they differ from the pinned kit. To move to a newer kit: `npx arcade-kit bump vX.Y.Z` (see the kit's README).
-
-Deploys: every push to main runs the engine tests and the UI tests in headless Chromium on GitHub Actions. Only if they
-all pass is the commit published to GitHub Pages. The deploy stamps the commit id into `sw.js` (so installed copies
-update) and writes `version.json`, shown at the bottom of the Menu's More tab.
+How it works inside, and how the tests and releases run: [DETAILS.md](DETAILS.md)
