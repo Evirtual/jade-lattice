@@ -11,10 +11,10 @@ const Garden = (() => {
   // ---------- colours: sky top and bottom, far, middle and near ground, water top and bottom, the light, plants, windows ----------
   const C = {
     jade: {
-      easy:   { s: ['#8fd6e8', '#d9f2dc'], h: ['#7fb99b', '#4f9d78', '#2f7a5a'], w: ['#6fb8a4', '#2f7a63'], sun: '#fff6cf', p: ['#3f9464', '#54ad77'], pad: '#3d8f66', win: '#f3e6c4', roof: '#2c6b52', glint: '#ffffff' },
-      medium: { s: ['#e0795a', '#f7c777'], h: ['#a98a63', '#53705a', '#2f5443'], w: ['#c48b62', '#5c5a45'], sun: '#ffe2a0', p: ['#2f7d55', '#4a9a68'], pad: '#38795a', win: '#ffe1a0', roof: '#1d4335', glint: '#ffe9c4' },
-      hard:   { s: ['#10243f', '#2b5a6e'], h: ['#25505a', '#1c4538', '#123128'], w: ['#24505f', '#0f2f33'], sun: '#f6f1d8', p: ['#1f6b4c', '#2a8059'], pad: '#1d5b43', win: '#ffd98a', roof: '#17382d', glint: '#eaf6ff' },
-      expert: { s: ['#070b1c', '#1b2447'], h: ['#1c2c42', '#1a2b35', '#0e1c22'], w: ['#17233f', '#0a1322'], sun: '#f6f1d8', p: ['#1c5f46', '#257350'], pad: '#1a5040', win: '#ffd98a', roof: '#142e28', glint: '#d9e4ff' },
+      easy:   { s: ['#8fd6e8', '#d9f2dc'], h: ['#7fb99b', '#4f9d78', '#2f7a5a'], w: ['#6fb8a4', '#2f7a63'], sun: '#fff6cf', p: ['#3f9464', '#54ad77'], pad: '#3d8f66', win: '#f3e6c4', roof: '#b25634', glint: '#ffffff' },
+      medium: { s: ['#e0795a', '#f7c777'], h: ['#a98a63', '#53705a', '#2f5443'], w: ['#c48b62', '#5c5a45'], sun: '#ffe2a0', p: ['#2f7d55', '#4a9a68'], pad: '#38795a', win: '#ffe1a0', roof: '#13203e', lines: 'light', glint: '#ffe9c4' },
+      hard:   { s: ['#10243f', '#2b5a6e'], h: ['#25505a', '#1c4538', '#123128'], w: ['#24505f', '#0f2f33'], sun: '#f6f1d8', p: ['#1f6b4c', '#2a8059'], pad: '#1d5b43', win: '#ffd98a', roof: '#219ba1', ends: '#f0bf55', glint: '#eaf6ff' },
+      expert: { s: ['#070b1c', '#1b2447'], h: ['#1c2c42', '#1a2b35', '#0e1c22'], w: ['#17233f', '#0a1322'], sun: '#f6f1d8', p: ['#1c5f46', '#257350'], pad: '#1a5040', win: '#ffd98a', roof: '#894d84', ends: '#f0bf55', glint: '#d9e4ff' },
     },
     ink: {
       easy:   { s: ['#a9a3cf', '#e9e3f2'], h: ['#b3abd2', '#7f75ab', '#4a4078'], w: ['#b7afd4', '#5d5289'], sun: '#ffffff', p: ['#2c2246', '#f7d3e4'], pad: '#4f4580', win: '#fff0d0', roof: '#372c5c', glint: '#ffffff' },
@@ -40,14 +40,38 @@ const Garden = (() => {
   };
   const moon = (x, y, r, c) => `<path d="M${f1(x + r * .3)} ${f1(y - r)}A${r} ${r} 0 1 0 ${f1(x + r)} ${f1(y + r * .42)}A${f1(r * .86)} ${f1(r * .86)} 0 1 1 ${f1(x + r * .3)} ${f1(y - r)}z" fill="${c}"/>`;
   const craters = (x, y, r, c) => `<g fill="${c}"><circle cx="${f1(x - r * .32)}" cy="${f1(y - r * .24)}" r="${f1(r * .2)}"/><circle cx="${f1(x + r * .32)}" cy="${f1(y + r * .28)}" r="${f1(r * .16)}"/><circle cx="${f1(x + r * .16)}" cy="${f1(y - r * .4)}" r="${f1(r * .1)}"/></g>`;
-  // the Jade pavilion, drawn around its own middle: 0,0 is the ground under it, 66 high and 80 wide
-  const pavilion = c => `<rect x="-26" y="-28" width="52" height="29" fill="#5a3522"/><path d="M-19-24h16v23h-16zM3-24h16v23H3z" fill="${c.win}"/><path d="M-11-24v23M-19-12h16M11-24v23M3-12h16" stroke="#5a3522" stroke-width="1.6"/>
-    <path d="M-40-27Q-22-32-16-46H16Q22-32 40-27 34-23 26-26H-26Q-34-23-40-27z" fill="${c.roof}"/><path d="M-24-45Q-10-50-6-60H6Q10-50 24-45 18-42 12-44H-12Q-18-42-24-45z" fill="${c.roof}"/><circle cy="-63" r="3.4" fill="#f5c451"/>`;
-  // the Ink pagoda: five roofs, each smaller than the one below; 84 high
-  const pagoda = c => { let s = ''; for (let i = 0; i < 5; i++) { const y = -i * 14.5, w = 19 - i * 2.7; s += `<path d="M${-w * .62} ${y}v-9h${w * 1.24}v9z" fill="${mixed(c.roof, c.h[1], .25)}"/><path d="M-2.6 ${y}v-6.4h5.2V${y}z" fill="${c.win}"/><path d="M${-w - 4} ${y - 7}Q${-w * .8} ${y - 9.4} ${-w * .5} ${y - 14.5}H${w * .5}Q${w * .8} ${y - 9.4} ${w + 4} ${y - 7} ${w} ${y - 7.6} ${w * .8} ${y - 8}H${-w * .8}Q${-w} ${y - 7.6} ${-w - 4} ${y - 7}z" fill="${c.roof}"/>`; } return s + `<path d="M0-71v-13" stroke="${c.roof}" stroke-width="1.8"/><path d="M-2.6-74h5.2M-1.8-78h3.6" stroke="${c.roof}" stroke-width="1.3"/>`; };
-  // the Paper tea house: folded paper with its shade on one side
-  const teahouse = c => `<path d="M-27 0v-25h54V0z" fill="#fff8e6"/><path d="M8 0v-25h19V0z" fill="#e6d6b8"/><path d="M-20-19h12v19h-12zM-4-19H6v12H-4zM13-19h9v19h-9z" fill="${c.win}" stroke="#8a5a40" stroke-width="1.3"/><path d="M-14-19V0M1-19v12M-4-13H6" stroke="#8a5a40" stroke-width="1"/>
-    <path d="M-39-23L-21-46H21L39-23z" fill="${c.roof}"/><path d="M8-23L13-46H21L39-23z" fill="${mixed(c.roof, '#000000', .2)}"/><path d="M-23-46h46v4h-46z" fill="${mixed(c.roof, '#ffffff', .25)}"/>`;
+  // Tiles: a roof stands out by its lines, not only by its colour. One slope of the Jade roof is t wide at the top (half of it) and e at the eaves, from y0 down
+  // to y1, and sags through m, ym; its rows of tiles follow that curve. Gives three paths: the dark left end, the light right end (the sun and the moon stand
+  // to the right) and the rows
+  const slope = (t, e, m, y0, y1, ym, n) => {
+    const row = q => `${f1(t * q)} ${y0}Q${f1(m * q)} ${ym} ${f1(e * q)} ${f1(y1 - (Math.abs(q) > .8 ? .6 : 0))}`, part = (a, b) => `M${row(a)}L${f1(e * b)} ${y1}Q${f1(m * b)} ${ym} ${f1(t * b)} ${y0}z`, end = 2 * Math.round(n * .3) / n;
+    return [part(-1, end - 1), part(1 - end, 1), Array.from({ length: n - 1 }, (_, i) => 'M' + row(-1 + 2 * (i + 1) / n)).join('')];
+  };
+  const LOW = slope(16, 37, 22, -46, -26.4, -32, 10), HIGH = slope(6, 22, 10, -60, -44.4, -50, 6);
+  // the Jade pavilion, drawn around its own middle: 0,0 is the ground under it, 68 high and 80 wide. The house is the same in every level, the roof is not:
+  // each has a colour that stands out from the hills and the sky behind it. At sunset only a very dark one does, so its tiles have light lines.
+  // Both roofs share their paths: the fewer parts, the quicker a level opens
+  const pavilion = c => {
+    const line = (d, w, col) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+    return `<rect x="-26" y="-28" width="52" height="29" fill="#5a3522"/><path d="M-19-24h16v23h-16zM3-24h16v23H3z" fill="${c.win}"/><path d="M-11-24v23M-19-12h16M11-24v23M3-12h16" stroke="#5a3522" stroke-width="1.6"/><path d="M-26-27h52v7h-52z" fill="#000" opacity=".2"/><path d="M-26-27h52v4h-52z" fill="#000" opacity=".3"/>
+    <path d="M-40-27Q-22-32-16-46H16Q22-32 40-27 34-23 26-26H-26Q-34-23-40-27zM-24-45Q-10-50-6-60H6Q10-50 24-45 18-42 12-44H-12Q-18-42-24-45z" fill="${c.roof}"/><path d="${LOW[0] + HIGH[0]}" fill="#000" opacity=".2"/><path d="${LOW[1] + HIGH[1]}" fill="#fff" opacity=".13"/>${line(LOW[2] + HIGH[2], 1.1, c.lines ? mixed(c.roof, '#ffffff', .26) : mixed(c.roof, '#000000', .42))}<path d="M-15-43.6h30v2.6h-30z" fill="#000" opacity=".28"/>
+    ${line('M-40-27.4Q-34-23.4-26-26H26Q34-23.4 40-27.4M-24-45.4Q-18-42.4-12-44H12Q18-42.4 24-45.4M-7.5-60.4h15', 2.6, mixed(c.roof, '#000000', .45))}${line('M-39.4-28.2Q-34-25-26-27.5H26Q34-25 39.4-28.2M-23.4-46.2Q-18-43.8-12-45.4H12Q18-43.8 23.4-46.2M-7-61.2h14', 1.25, mixed(c.roof, '#ffffff', .38))}<circle cy="-64.6" r="3.2" fill="#f5c451"/>${c.ends ? line('M-39.6-28.4h.01M39.6-28.4h.01M-23.6-46.4h.01M23.6-46.4h.01', 3.6, c.ends) : ''}`;
+  };
+  // the Ink pagoda: five roofs, each smaller than the one below; 84 high. What all five have in the same colour is one path
+  const pagoda = c => {
+    const hi = mixed(c.roof, c.s[1], .47); let wall = '', win = '', roof = '', shade = '', rows = '', edge = '';
+    for (let i = 0; i < 5; i++) {
+      const y = -i * 14.5, w = 19 - i * 2.7, n = i < 2 ? 6 : 4, p = (x, v) => `${f1(x)} ${f1(y - v)}`;
+      for (let j = 1; j < n; j++) { const q = -1 + 2 * j / n; rows += `M${p(w * .5 * q, 13.6)}Q${p(w * .7 * q, 10)} ${p(w * q, 8.4)}`; }
+      wall += `M${-w * .62} ${y}v-9h${w * 1.24}v9z`; win += `M-2.6 ${y}v-6.4h5.2V${y}z`; shade += `M${p(-w * .62, 8.4)}h${f1(w * 1.24)}v2.6h${f1(-w * 1.24)}z`;
+      roof += `M${-w - 4} ${y - 7}Q${-w * .8} ${y - 9.4} ${-w * .5} ${y - 14.5}H${w * .5}Q${w * .8} ${y - 9.4} ${w + 4} ${y - 7} ${w} ${y - 7.6} ${w * .8} ${y - 8}H${-w * .8}Q${-w} ${y - 7.6} ${-w - 4} ${y - 7}z`;
+      edge += `M${p(-w - 3.6, 7.3)}Q${p(-w, 8)} ${p(-w * .8, 8.3)}H${f1(w * .8)}Q${p(w, 8)} ${p(w + 3.6, 7.3)}`;
+    }
+    return `<path d="${wall}" fill="${mixed(c.roof, c.h[1], .25)}"/><path d="${win}" fill="${c.win}"/><path d="${shade}" fill="#000" opacity=".3"/><path d="${roof}" fill="${c.roof}"/><path d="${rows}" fill="none" stroke="${hi}" stroke-width=".9" opacity=".75"/><path d="${edge}" fill="none" stroke="${hi}" stroke-width="1.1" stroke-linecap="round"/><path d="M0-71v-13" stroke="${c.roof}" stroke-width="1.8"/><path d="M-2.6-74h5.2M-1.8-78h3.6" stroke="${c.roof}" stroke-width="1.3"/>`;
+  };
+  // the Paper tea house: folded paper with its shade on the left, away from the sun
+  const teahouse = c => `<path d="M-27 0v-25h54V0z" fill="#fff8e6"/><path d="M-6.5 0v-25H-27V0z" fill="#e6d6b8"/><path d="M-20-19h12v19h-12zM-4-19H6v12H-4zM13-19h9v19h-9z" fill="${c.win}" stroke="#8a5a40" stroke-width="1.3"/><path d="M-14-19V0M1-19v12M-4-13H6" stroke="#8a5a40" stroke-width="1"/><path d="M-27-24h54v5h-54z" fill="#000" opacity=".2"/>
+    <path d="M-39-23L-21-46H21L39-23z" fill="${c.roof}"/><path d="M-6.5-23L-13-46H-21L-39-23z" fill="${mixed(c.roof, '#000000', .2)}"/><path d="M-23-46h46v4h-46z" fill="${mixed(c.roof, '#ffffff', .25)}"/><path d="${[-3, -2, -1, 0, 1, 2, 3].map(i => `M${f1(i * 5.25)}-42L${f1(i * 9.75)}-23`).join('')}" fill="none" stroke="${mixed(c.roof, '#000000', .48)}" stroke-width="1.1"/><path d="M-39.5-22.6h79" stroke="${mixed(c.roof, '#000000', .34)}" stroke-width="2.2"/><path d="M-39-24h78" stroke="${mixed(c.roof, '#ffffff', .38)}" stroke-width="1.2"/>`;
   const lily = (c, flower) => `<ellipse cx="20" cy="17" rx="19" ry="5.5" fill="${c.pad}"/><path d="M20 17l14-4" stroke="${mixed(c.pad, '#000000', .25)}" stroke-width="1"/>` + (flower ? '<path d="M20 15.5q-11-3-10-13 8 3 10 13-3-12 0-14 3 2 0 14 2-10 10-13 1 10-10 13z" fill="#f3a9c0"/><path d="M20 15.5q-6-4-5-10 4 3 5 10 1-7 5-10 1 6-5 10z" fill="#ffd3df"/>' : '');
   const LEAF = { jade: c => `<path d="M1 5Q7-1 15 5 7 9 1 5z" fill="${c.p[1]}"/>`, ink: c => `<path d="M3 5Q3 1 8 1q5 1 5 5-4 4-8 3-2-1-2-4z" fill="${c.p[1]}"/>`,
     paper: c => `<path d="M8 9.5L7.5 7 3 8l1.5-2L1 4l3-.5L4 1l3 2 1-3 1 3 3-2v2.5l3 .5-3.5 2L13 8 8.5 7z" fill="${c.p[1]}"/>` };
