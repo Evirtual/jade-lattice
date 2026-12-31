@@ -23,11 +23,12 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Jade Lattice</title>
-<script>try{const o=JSON.parse(localStorage.getItem('jadeLattice9')||'{}');if(['jade','ink','paper'].includes(o.theme))document.documentElement.dataset.theme=o.theme}catch{}</script>
+<script>try{const o=JSON.parse(localStorage.getItem('jadeLattice9')||'{}');const d=document.documentElement.dataset;if(['jade','ink','paper'].includes(o.theme))d.theme=o.theme;if(['easy','medium','hard','expert'].includes(o.level))d.level=o.level}catch{}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/safe-zone.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/levels.css">
 <link rel="stylesheet" href="css/garden.css">
 <link rel="stylesheet" href="css/fit.css">
 </head>
@@ -35,32 +36,23 @@
 <div id="scene" hidden aria-hidden="true"><div class="garden" id="behind"></div><div id="veil"></div></div>
 
 <main id="home" aria-label="Pick a level">
-  <header class="top">
-    <button class="icon" id="homeMenu" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg></button>
-    <h1 class="brand" aria-label="Jade Lattice"><span>JADE LATTICE</span></h1>
-  </header>
-  <div id="homeIn">
-    <h2>Pick a level</h2>
-    <p id="homeSay" role="status"></p>
-    <div id="winBox">
-      <div id="win"><div id="views"><div id="track" aria-hidden="true"></div></div><div id="ring" aria-hidden="true"></div></div>
-    </div>
-    <h3 id="homeLv"></h3>
-    <p id="homeLine"></p>
+  <div id="homeIn"><div id="homeBox">
+    <div id="homeName"><h2 id="homeLv"></h2><p id="homeLine"></p><p id="homeSay" role="status"></p></div>
     <div id="steps"><button class="step" id="prev" aria-label="Easier level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button><div id="dots" role="radiogroup" aria-label="Level"></div><button class="step" id="next" aria-label="Harder level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button></div>
     <div id="homeGo">
       <button class="gold" id="play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span></span></button>
-      <button class="line none" id="homeNew"></button>
+      <button class="line none" id="homeNew">New<span> puzzle</span></button>
     </div>
-  </div>
+  </div></div>
   <div id="homeAsk" role="dialog" aria-modal="true" aria-labelledby="askTitle" aria-describedby="askText" hidden>
     <div class="card"><h2 id="askTitle"></h2><p id="askText"></p><div class="pair"><button class="gold" id="askNo">Keep it</button><button class="line" id="askYes">Start new</button></div></div>
   </div>
 </main>
 
-<div id="app" hidden>
+<div id="app" class="shut">
   <header class="top">
     <button class="icon" id="menuBtn" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg></button>
+    <button class="icon" id="backBtn" aria-label="Back to the levels" title="Back to the levels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
     <h1 class="brand" aria-label="Jade Lattice"><span>JADE LATTICE</span></h1>
     <button class="icon" id="pauseBtn" aria-label="Pause" title="Pause (P)"></button>
   </header>

@@ -165,22 +165,7 @@ const Garden = (() => {
     return svg(s) + far.join('') + (front.length ? svg(front.join('')) : '') + `${mv.join('')}<div class="glow" style="left:${f1(sx - 150 * u)}px;top:${f1(sy - 150 * u)}px;width:${f1(300 * u)}px;height:${f1(300 * u)}px;--g:${c.sun}"></div>`;
   }
 
-  // the round window's frame and lattice, over a view 5/6 as wide; Jade: carved jade, Ink: dark lacquer with a silver edge, Paper: pale wood
-  const RING = { jade: ['#b6f5da', '#4fc496', '#1b6a4e', '#0a2a1e', '#45b48a', '#d6ffec'], ink: ['#8f7fd0', '#4a3a86', '#1c1338', '#0a0618', '#5b4a9c', '#dcd2ff'], paper: ['#f0cf9a', '#c9935a', '#8a5a34', '#5a3a22', '#c08a52', '#fff0d2'] };
-  function frame(look) {
-    const [a, b, c, dark, bar, lit] = RING[look], id = 'r' + (++uid), g = `url(#${id})`;
-    const bars = 'M92 57.5V302.5M268 57.5V302.5M57.5 92H302.5M57.5 268H302.5'.replace(/00/g, '');
-    return `<svg class="ring" viewBox="0 0 360 360"><defs><linearGradient id="${id}" x2=".6" y2="1"><stop stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>`
-      + `<g fill="none"><path d="${bars}" stroke="${dark}" stroke-width="10"/><path d="${bars}" stroke="${bar}" stroke-width="7"/><path d="${bars}" stroke="${lit}" stroke-opacity=".45" stroke-width="1.3" transform="translate(-1.6 -1.6)"/></g>`
-      + [[92, 92], [268, 92], [92, 268], [268, 268]].map(([x, y]) => `<rect x="${x - 9}" y="${y - 9}" width="18" height="18" rx="3" fill="${g}" stroke="${dark}" stroke-width="1.4" transform="rotate(45 ${x} ${y})"/>`).join('')
-      + `<g fill="none"><circle cx="180" cy="180" r="158" stroke="${dark}" stroke-width="24"/><circle cx="180" cy="180" r="158" stroke="${g}" stroke-width="20"/><circle cx="180" cy="180" r="165" stroke="${lit}" stroke-opacity=".4" stroke-width="1.6"/><circle cx="180" cy="180" r="148.5" stroke="${dark}" stroke-opacity=".6" stroke-width="2"/></g></svg>`;
-  }
-
   // ---------- where things stand ----------
-  // the round window: always the same picture, d wide
-  const round = (d, look) => { const k = d / 300, ink = look === 'ink', paper = look === 'paper'; return { quick: true, room: 999, w: d, h: d, u: k * 1.05, hz: 180 * k, top: 30 * k, px: 112 * k, py: 190 * k, hs: k * 1.2, sx: (ink ? 176 : paper ? 172 : 196) * k, sy: (ink ? 84 : 90) * k, glints: 5, waves: 4, tree: [232 * k, 190 * k, k * 1.12],
-    bamboo: [[244 * k, 96 * k, 4], [258 * k, 32 * k, 5], [274 * k, 58 * k, 4.4]], branch: [[302 * k, 40 * k, k * .86]], pads: [[176 * k, 256 * k, 1], [62 * k, 250 * k, 0], [226 * k, 236 * k, 0]],
-    from: [215 * k, 90 * k, 50 * k], land: 232 * k, fall: 2, flies: [[40 * k, 250 * k, 176 * k, 262 * k]], nf: 6 }; };
   // behind the game: g has the edges of the bar, the board and the keys, so the house shows between the bar and the board and the lilies under it,
   // or, on a wide screen, beside them
   const behind = (w, h, g, look) => {
@@ -224,6 +209,6 @@ const Garden = (() => {
     return m.animate(frames(d), { ...how, delay: -m.dataset.d * 1000 });
   });
   const top = (look, level) => C[look][level].s[0];
-  return { view, frame, round, behind, move, top, mixed };
+  return { view, behind, move, top, mixed };
 })();
 if (typeof module !== 'undefined') module.exports = Garden;

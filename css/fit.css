@@ -32,7 +32,7 @@
     --bd:min(calc(100dvh - var(--padv)),calc(100vw - var(--padh) - 16px - 250px));--col:min(340px,calc(100vw - var(--padh) - 16px - var(--bd)));
     max-width:none;display:grid;grid-template-columns:var(--col) var(--bd);grid-template-rows:1fr repeat(3,max-content) 1fr;column-gap:16px;row-gap:0;justify-content:center}
   #app>*{grid-column:1;max-width:none}
-  .top{grid-row:2}#bar{grid-row:3}#keys{grid-row:4}
+  .top{grid-row:2;--ic:40px;--l:84px}#bar{grid-row:3}#keys{grid-row:4}
   #bar,#keys{margin-top:var(--gap)}   /* gaps only between the parts: the free rows above and below take no gap */
   #stage{grid-column:2;grid-row:1/-1;width:var(--bd);height:var(--bd);align-self:center}
   #tools{gap:6px}.tool{font-size:11px;gap:2px}.tool em{margin:-1px 0;padding:1px 4px}
@@ -83,7 +83,7 @@
 /* big tablets held upright: the same screen, larger */
 @media (min-width:900px) and (min-height:1150px) and (max-aspect-ratio:4/3){
   #app{max-width:840px;--gap:14px;padding-top:max(22px,var(--safe-top));padding-bottom:max(24px,var(--safe-bottom))}
-  .top{height:48px;grid-template-columns:52px 1fr 52px}.icon{width:52px;height:48px}.icon svg{width:26px;height:26px}
+  .top{height:48px;--ic:52px}.icon{height:48px}.icon svg{width:26px;height:26px}
   #bar,#keys,#tools,#pad{max-width:700px}
   #bar small{font-size:12px}#bar b{font-size:22px}
   #msg{height:40px;font-size:16px}
@@ -95,5 +95,8 @@
 /* keys beside the board: the name would stand on the open sky, so it gets the same solid ground as the bar under it */
 @media (orientation:landscape) and (max-height:620px) and (min-aspect-ratio:4/3),(min-width:900px) and (min-height:621px) and (min-aspect-ratio:4/3){
   #scene:not([hidden])~#app .top::before{content:"";grid-area:1/2;align-self:stretch;margin:0 6px;border-radius:12px;background:var(--deep);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
-  #app .brand{grid-area:1/2;font-size:clamp(12px,calc((100cqw - 134px) / 8.11),24px)}#app #pauseBtn{grid-column:3}
+  @container (max-width:299px){#scene:not([hidden])~#app .top::before{grid-column:2/4;margin:0 44px 0 4px}}
+  .brand{font-size:clamp(11px,calc((100cqw - 2*var(--l) - 32px) / 8.11),24px)}
+  @container (max-width:299px){.brand{font-size:clamp(11px,calc((100cqw - 148px) / 8.11),24px)}}
+}
 }
