@@ -28,10 +28,10 @@ const Engine = (() => {
   // 3 naked and hidden pairs and triples, 4 X-Wing, Swordfish and XY-Wing, 5 beyond those (chains or trial).
   const TECH = { 1: 'Singles', 2: 'Locked candidates', 3: 'Pairs and triples', 4: 'X-Wing, Swordfish, XY-Wing', 5: 'Beyond X-Wing and XY-Wing' };
   const LEVELS = {
-    easy:   { name: 'Easy',   givens: [36, 40], tiers: [1, 1], says: 'singles only (a cell with one possible digit, or a digit with one possible cell)' },
-    medium: { name: 'Medium', givens: [30, 35], tiers: [2, 2], says: 'singles and at least one locked-candidates step (pointing or claiming)' },
-    hard:   { name: 'Hard',   givens: [26, 31], tiers: [3, 3], says: 'at least one naked or hidden pair or triple, nothing harder' },
-    expert: { name: 'Expert', givens: [22, 28], tiers: [4, 4], says: 'at least one X-Wing, Swordfish or XY-Wing, nothing harder' },
+    easy:   { name: 'Easy',   givens: [36, 40], tiers: [1, 1] },   // singles only (a cell with one possible digit, or a digit with one possible cell)
+    medium: { name: 'Medium', givens: [30, 35], tiers: [2, 2] },   // singles and at least one locked-candidates step (pointing or claiming)
+    hard:   { name: 'Hard',   givens: [26, 31], tiers: [3, 3] },   // at least one naked or hidden pair or triple, nothing harder
+    expert: { name: 'Expert', givens: [22, 28], tiers: [4, 4] },   // at least one X-Wing, Swordfish or XY-Wing, nothing harder
   };
   const ORDER = ['easy', 'medium', 'hard', 'expert'];
 

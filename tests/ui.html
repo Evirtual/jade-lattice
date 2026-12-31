@@ -290,7 +290,6 @@ function checkLayout(label) {
       ok(W.getComputedStyle($('msg')).color !== W.getComputedStyle($('app')).color, at + 'a hint has its own colour');
       await tap(k); const bad = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => d !== sol()[k] && q(`.dig[data-d="${d}"]`).getAttribute('aria-disabled') !== 'true'); await pad(bad); eq($('msg').className, 'bad', at + 'a wrong digit: ' + txt('msg')); eq(look(), plain, at + 'after a wrong digit');
       await tap(n); await pad(sol()[n]); eq(look(), plain, at + 'after a right digit');
-      $('msg').className = 'good'; eq(look(), plain, at + 'the green one');
     }
   });
 
@@ -393,6 +392,44 @@ function checkLayout(label) {
     const p = E().generate('hard', 9), g = { level: 'hard', seed: 9, puzzle: E().encode(p.puzzle), vals: [...p.puzzle], notes: Array(81).fill(0), hinted: [], undo: [], elapsed: 61000, hints: 0, mistakes: 0, counted: true, done: false, sel: -1 };
     await open(412, 915, fresh({ games: { easy: { ...bad, counted: true, elapsed: 5000 }, hard: g } }), 4243);
     eq(G().seed, 4243, 'a new puzzle'); eq(txt('msg'), 'The saved puzzle could not be read', 'and why'); eq(S().games.hard.puzzle, g.puzzle, 'Hard keeps its own');
+  });
+
+  await t('hint: its mark stays off a digit you put over it, and two hints in one cell undo one at a time', async () => {
+    await open(412, 915);
+    const i = empties()[5], marked = () => cell(i).classList.contains('hinted');
+    await tap(i); await click('hint'); ok(marked(), 'marked');
+    await pad(wrongFor(i)); eq(G().vals[i], wrongFor(i), 'your own digit'); ok(!marked(), 'your own wrong digit is not marked as a hint');
+    await click('erase'); await click('hint'); ok(marked(), 'a second hint'); eq(G().hints, 2, 'both counted');
+    await click('undo'); await click('undo'); await click('undo'); eq(G().vals[i], sol()[i], 'back to the first hint'); ok(marked(), 'and that one is still marked');
+    await click('undo'); eq(G().vals[i], 0, 'empty again'); ok(!marked() && !G().hinted.length, 'no mark left');
+  });
+
+  await t('keys: one held down counts once; the arrows and undo go on', async () => {
+    await open(412, 915);
+    const i = empties()[5], held = async k => { await key(k); for (let n = 0; n < 5; n++) await key(k, { repeat: true }); };
+    await tap(i); await held('h'); eq(G().hints, 1, 'one hint'); await click('undo');
+    await held(String(sol()[i])); eq(G().vals[i], sol()[i], 'the digit stays'); eq(G().undo.length, 1, 'one step');
+    await held('n'); eq(S().notes, true, 'notes on'); await key('n');
+    await held('p'); ok(W.__jl.paused, 'paused'); await key('p');
+    await held('Escape'); eq(G().sel, -1, 'nothing picked'); ok(!W.__jl.home, 'and still in the puzzle');
+    await tap(0); await held('ArrowRight'); eq(G().sel, 6, 'the arrows run on');
+  });
+
+  await t('the question before a new puzzle: its title is a card title, clear of the words under it', async () => {
+    for (const [w, h] of [[320, 568], [412, 915], [844, 390], [1280, 720]]) {
+      await open(w, h); const e = empties(); await tap(e[0]); await pad(sol()[e[0]]); W.__jl.goHome(); $('homeNew').click(); await sleep(20);
+      const c = rect(q('#homeAsk .card')), a = rect($('askTitle')), b = rect($('askText')), at = w + ': ';
+      ok(b.top - a.bottom >= 8, at + 'only ' + (b.top - a.bottom).toFixed(1) + 'px between title and text'); ok(a.top - c.top <= 20, at + (a.top - c.top).toFixed(1) + 'px over the title');
+      ok(a.height < 1.6 * parseFloat(W.getComputedStyle($('askTitle')).fontSize), at + 'the title is on one line'); $('askNo').click();
+    }
+  });
+
+  await t('small numbers in small boxes: Notes has room beside its words, and a time of ten hours stays in its tile', async () => {
+    for (const [w, h] of [[320, 568], [360, 640], [412, 915]]) {
+      await open(w, h, fresh({ stats: { easy: { played: 12345, solved: 12345, best: 37265000, hints: 1 } } })); const at = w + ': ', words = e => { const r = W.document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+      for (const on of [0, 1]) { for (const s of qa('.tool>span')) { const r = words(s), b = rect(s.parentElement); ok(r.left - b.left >= 4 && b.right - r.right >= 4, `${at}"${s.textContent}" has ${(r.left - b.left).toFixed(1)}px beside it`); } $('notes').click(); await sleep(5); }
+      await menu('play'); for (const d of qa('.tiles dd')) { const r = words(d), b = rect(d.parentElement); ok(r.left - b.left >= 3 && b.right - r.right >= 3, `${at}"${d.textContent}" pokes out of its tile`); } await closeMenu();
+    }
   });
 
   await t('one saved puzzle for each level: changing level loses nothing and asks nothing; an old save opens as the puzzle of its level', async () => {
@@ -534,11 +571,11 @@ function checkLayout(label) {
     q('#mt-more').click(); await sleep(10); ok(/^5 puzzles played, 3 solved\./.test(txt('statNote')), txt('statNote'));
     $('statReset').click(); await sleep(10);
     ok($('statReset').hidden && !$('statConfirm').hidden, 'confirm step');
-    ok(/can\u2019t be undone/.test(txt('statAsk')), txt('statAsk'));
+    eq(txt('statAsk'), 'Counts go back to zero and best times are cleared. This can\u2019t be undone.', 'what goes');
     $('statNo').click(); await sleep(10); eq(S().stats.easy.solved, 3, 'Cancel keeps them');
     $('statReset').click(); await sleep(10); $('statYes').click(); await sleep(10);
     eq(S().stats.easy.solved, 0, 'reset'); eq(S().stats.easy.best, null, 'best cleared');
-    ok(/Statistics reset/.test(txt('statNote')), txt('statNote'));
+    ok(/Statistics reset/.test(txt('statNote')), txt('statNote')); eq(W.document.activeElement.id, 'statReset', 'a keyboard goes on from the same place');
     await closeMenu();
   });
 

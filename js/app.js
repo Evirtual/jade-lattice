@@ -133,7 +133,7 @@ function renderGrid() {
     else if (S.opts.peers && sel >= 0 && (E.ROW(i) === E.ROW(sel) || E.COL(i) === E.COL(sel) || E.BOX(i) === E.BOX(sel))) cls.push('peer');
     if (val && !gv && S.opts.check && val !== SOL[i]) cls.push('wrong');
     if (clash.has(i)) cls.push('clash');
-    if (g.hinted.includes(i) && val) cls.push('hinted');
+    if (val === SOL[i] && g.hinted.includes(i)) cls.push('hinted');
     let html;
     if (val) html = `<span class="v">${val}</span>`;
     else if (g.notes[i]) html = '<span class="nt">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => g.notes[i] & E.BIT(d) ? `<i${S.opts.same && d === selV ? ' class="hl"' : ''}>${d}</i>` : '<i></i>').join('') + '</span>';
@@ -343,7 +343,8 @@ function undo() {
   if (!g || g.done || paused || busy || !g.undo.length) return;
   const u = g.undo.pop();
   for (const [i, v, n] of u.c) { g.vals[i] = v; g.notes[i] = n; }
-  if (u.h != null) g.hinted = g.hinted.filter(x => x !== u.h);
+  const h = u.h == null ? -1 : g.hinted.lastIndexOf(u.h);
+  if (h >= 0) g.hinted.splice(h, 1);                         // this hint only: an earlier one in the same cell may be what comes back
   g.sel = u.c[0][0];
   if (u.h != null) note = 'Hint undone, still counted';
   saveSoon(); render();
@@ -391,7 +392,7 @@ function finish() {
   render();
   if (calm) return;
   // the last digit lands, a soft light passes over the board, and then the card comes up where the keys were
-  setTimeout(() => $('shine').classList.add('on'), 200);
+  setTimeout(() => { if (celebrating) $('shine').classList.add('on'); }, 200);
   setTimeout(() => { $('shine').classList.remove('on'); if (celebrating) { celebrating = false; render(); } }, 1450);
 }
 function bump(el) { if (fast || RM.matches) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
@@ -687,12 +688,12 @@ function renderMenu() {
       : `<p>${busy ? 'Making your puzzle\u2026' : 'No puzzle in play'}</p>`;
   $('optCheck').setAttribute('aria-checked', String(S.opts.check));
   $('optCheckNote').textContent = S.opts.check
-    ? 'Wrong digits turn red, and are counted.'
+    ? 'Wrong digits turn red, and new ones are counted.'
     : 'Only a digit twice in a row, column or box is marked.';
   $('optAuto').setAttribute('aria-checked', String(S.opts.auto));
     const lv = home ? pick : S.level, rec = S.stats[lv];
     $('recTitle').textContent = `Your ${L(lv).name} record`;
-    $('recTiles').innerHTML = tiles([['Played', rec.played], ['Solved', rec.solved], ['Best, no hints', rec.best == null ? '\u2014' : E.fmtTime(rec.best)]]);
+    $('recTiles').innerHTML = tiles([['Played', rec.played], ['Solved', rec.solved], ['Best, <span class="nw">no hints</span>', rec.best == null ? '\u2014' : E.fmtTime(rec.best)]]);
   }
   if (on === 'look') {
   $('optGarden').setAttribute('aria-checked', String(S.opts.garden));
@@ -735,9 +736,11 @@ mtabs.forEach((b, i) => {
     e.preventDefault(); showTab(mtabs[(k + mtabs.length) % mtabs.length].dataset.tab, true);
   });
 });
+// puzzles you have started stay, and stay counted, when the statistics are reset
+const startedLevels = () => E.ORDER.filter(lv => { const g = S.games[lv]; return g && g.counted && !g.done; });
 function confirmStats(on) {
   $('statReset').hidden = on; $('statConfirm').hidden = !on;
-  if (on) $('statAsk').textContent = 'Every count and best time goes back to zero. This can\u2019t be undone.';
+  if (on) $('statAsk').textContent = 'Counts go back to zero and best times are cleared' + (startedLevels().length ? '; a puzzle you have started still counts as played' : '') + '. This can\u2019t be undone.';
 }
 function applyTheme() {
   document.documentElement.dataset.theme = S.theme;
@@ -819,13 +822,12 @@ $('optPeers').onclick = toggle('peers');
 $('optGarden').onclick = toggle('garden');
 document.querySelectorAll('.themeopt').forEach(b => b.addEventListener('click', () => { S.theme = b.dataset.look; save(); applyTheme(); renderMenu(); }));
 $('statReset').onclick = () => { confirmStats(true); $('statYes').focus(); };
-$('statNo').onclick = () => confirmStats(false);
+$('statNo').onclick = () => { confirmStats(false); $('statReset').focus(); };
 $('statYes').onclick = () => {
   for (const lv of E.ORDER) S.stats[lv] = blank();
-  // puzzles you have started stay, and stay counted
-  const kept = E.ORDER.filter(lv => { const g = S.games[lv]; return g && g.counted && !g.done; });
+  const kept = startedLevels();
   for (const lv of kept) S.stats[lv].played = 1;
-  save(); confirmStats(false); renderMenu();
+  save(); confirmStats(false); renderMenu(); $('statReset').focus();
   $('statNote').textContent = 'Statistics reset.' + (kept.length ? ` ${plural(kept.length, 'started puzzle')} still ${kept.length === 1 ? 'counts' : 'count'} as played.` : '');
 };
 document.addEventListener('pointerup', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.pointerType !== '') setTimeout(() => b.blur(), 0); });
@@ -840,6 +842,7 @@ addEventListener('keydown', e => {
   }
   if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat && /^([1-9nhp]|escape)$/i.test(k)) return e.preventDefault();   // a key held down is one press: no row of hints, no digit in and out
   if (/^[1-9]$/.test(k)) { e.preventDefault(); return digit(+k); }
   const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[k];
   if (mv !== undefined) {

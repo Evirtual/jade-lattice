@@ -33,7 +33,7 @@
 #home.over{z-index:50}   /* the board is being drawn underneath, unseen (getReady in js/app.js) */
 #home .top{width:100%;max-width:580px}
 #homeIn{flex:1;width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-#home h2{margin:clamp(4px,2dvh,22px) 0 0;font:400 clamp(17px,6vw,25px)/1.1 Bungee,sans-serif;color:var(--gold2)}
+#homeIn>h2{margin:clamp(4px,2dvh,22px) 0 0;font:400 clamp(17px,6vw,25px)/1.1 Bungee,sans-serif;color:var(--gold2)}
 #homeSay{margin:6px 0 0;font:400 15px/1.3 Rubik,sans-serif;color:var(--tint)}
 #winBox{flex:0 1 420px;width:100%;min-height:110px;margin:clamp(8px,3dvh,34px) 0 clamp(8px,2.6dvh,28px);container-type:size;display:grid;place-items:center;position:relative}
 #win{position:relative;width:min(88cqw,100cqh,400px);aspect-ratio:1;cursor:grab;border-radius:50%;touch-action:pan-y;}
@@ -67,6 +67,7 @@ button.gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12
 #homeNew.none{visibility:hidden}   /* keeps its place, so nothing jumps from level to level */
 #homeAsk{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--wall0) 72%,transparent)}
 #homeAsk[hidden]{display:none}
+#homeAsk h2{font-size:clamp(18px,6vw,25px);margin-bottom:10px}#homeAsk .card p{margin-bottom:16px}
 #homeAsk .card{animation:rise .24s ease-out}
 .pair{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
@@ -74,12 +75,12 @@ button.gold:active{transform:translateY(3px);box-shadow:0 2px 0 #a8761c,0 6px 12
 @media (orientation:landscape) and (max-height:620px),(min-width:900px) and (min-aspect-ratio:4/3){
   #homeIn{display:grid;grid-template-columns:minmax(0,min(46vw,680px,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 44px))) minmax(0,360px);grid-template-rows:1fr repeat(5,max-content) 1fr;column-gap:clamp(18px,5vw,56px);justify-content:center;justify-items:center}
   #homeIn>*{grid-column:2}
-  #home h2{grid-row:2;margin:0;font-size:clamp(17px,5.5dvh,28px)}#homeSay{display:none}#homeSay.told{display:block;grid-row:7;align-self:start}
+  #homeIn>h2{grid-row:2;margin:0;font-size:clamp(17px,5.5dvh,28px)}#homeSay{display:none}#homeSay.told{display:block;grid-row:7;align-self:start}
   #winBox{grid-column:1;grid-row:1/-1;height:100%;min-height:0;margin:0}#win{width:min(100cqw,100cqh)}
   #homeLv{grid-row:3;margin-top:clamp(6px,3dvh,18px);font-size:clamp(22px,8dvh,40px)}#homeLine{grid-row:4;margin-top:5px;font-size:15px}#steps{grid-row:5;margin:clamp(0px,1.4dvh,14px) 0 clamp(2px,1.8dvh,18px)}#homeGo{grid-row:6;gap:10px}
 }
 @media (max-height:620px){button.gold{min-height:46px}}
 @media (orientation:landscape) and (max-height:360px){#homeGo{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}#homeNew.none{display:none}button.gold{min-width:0;padding:6px 20px;font-size:16px}.line{padding:6px 14px}}
 @media (max-height:560px) and (orientation:portrait){#homeGo{gap:9px}button.gold{min-height:46px}.line{min-height:40px}#dots button{height:32px}#homeSay{margin-top:3px}}
-@media (min-width:900px) and (min-height:1000px) and (max-aspect-ratio:4/3){#winBox{flex-basis:520px}#win{width:min(88cqw,100cqh,500px)}#home h2{font-size:32px}#homeLv{font-size:42px}#homeLine,#homeSay{font-size:19px}}
+@media (min-width:900px) and (min-height:1000px) and (max-aspect-ratio:4/3){#winBox{flex-basis:520px}#win{width:min(88cqw,100cqh,500px)}#homeIn>h2{font-size:32px}#homeLv{font-size:42px}#homeLine,#homeSay{font-size:19px}}
 @media (prefers-reduced-motion:reduce){#win>*,#track,#dots i,#homeAsk .card,#veil,#scene.awake .glow,button.gold{transition:none!important;animation:none!important}}
