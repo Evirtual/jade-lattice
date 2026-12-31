@@ -169,10 +169,10 @@ function checkLayout(label) {
   await t('first visit: the main screen is the game with its puzzle in view; Play brings the keys, and an unchecked game says so', async () => {
     ok(!$('home').hidden && W.__jl.home, 'the main screen'); eq(Object.keys(S().games).join(), 'easy', 'the puzzle in view is made'); eq(S().stats.easy.played, 0, 'and not counted as played'); eq(txt('homeLv'), 'Easy', 'opens on Easy'); eq(txt('homeLine'), '36 to 40 numbers to start', 'what the level is');
     const shown = qa('.cell').map(c => c.textContent).join(), places = () => ['#app .top', '#menuBtn', '#app .brand', '#bar', '#board', '#pauseBtn'].map(x => Object.values(rect(q(x)).toJSON()).map(v => v.toFixed(1)).join()).join('|'), was = places(), scene = $('behind').firstChild;
-    const vis = id => W.getComputedStyle($(id)).visibility; ok(vis('keys') === 'hidden' && vis('backBtn') === 'hidden' && $('stage').inert && $('pauseBtn').disabled, 'no keys, no Back, no Pause, the board out of reach'); eq(vis('board') + vis('bar') + vis('menuBtn'), 'visiblevisiblevisible', 'the rest in view');
+    const unseen = id => +W.getComputedStyle($(id)).opacity < .01 && $(id).inert; ok(unseen('keys') && unseen('backBtn') && $('stage').inert && $('pauseBtn').disabled, 'no keys, no Back, no Pause, the board out of reach'); ok(!['board', 'bar', 'menuBtn'].some(unseen), 'the rest in view');
     eq(txt('play'), 'Play', 'the button'); eq(W.getComputedStyle($('homeNew')).display, 'none', 'nothing started: no second button');
     $('play').click(); await idle();
-    eq(qa('.cell').map(c => c.textContent).join(), shown, 'the puzzle in view is the one you get'); eq(places(), was, 'nothing of the top or the board moved'); eq($('behind').firstChild, scene, 'the garden stays as it is'); ok(vis('keys') === 'visible' && vis('backBtn') === 'visible' && !$('stage').inert && $('home').hidden, 'the keys and Back are there');
+    eq(qa('.cell').map(c => c.textContent).join(), shown, 'the puzzle in view is the one you get'); eq(places(), was, 'nothing of the top or the board moved'); eq($('behind').firstChild, scene, 'the garden stays as it is'); ok(!['keys', 'backBtn'].some(id => +W.getComputedStyle($(id)).opacity < 1 || $(id).inert) && !$('stage').inert && $('home').hidden, 'the keys and Back are there');
     ok(G(), 'a puzzle'); eq(G().level, 'easy', 'level'); eq(G().seed, SEED, 'seed');
     const n = givens().length, [lo, hi] = E().LEVELS.easy.givens;
     ok(n >= lo && n <= hi, `${n} givens`);

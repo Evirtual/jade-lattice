@@ -35,7 +35,8 @@ html:has(#app.shut){touch-action:pan-y}   /* a swipe to the side changes the lev
 #homeBox{--in:calc(100cqw / 6 - 22px);--go:calc(100cqw / 6 - 22px);display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
 #homeBox>*,#homeAsk{pointer-events:auto}
 #app.shut{touch-action:pan-y}#app.shut #stage{cursor:pointer}
-#app.shut>#keys,#app.shut #backBtn{visibility:hidden}#app.way>#keys,#app.way #backBtn{visibility:visible}
+/* the keys wait there unseen but drawn (and inert): drawn first at Play, they made it stop for a moment */
+#app.shut>#keys,#app.shut #backBtn{opacity:.004;will-change:opacity}
 #homeName{display:flex;flex-direction:column;align-items:center;gap:11px;max-width:100%}
 #homeLv{margin:0;font:400 30px/1 Bungee,sans-serif;color:var(--ink);text-shadow:0 2px 8px var(--bg),0 0 3px var(--bg)}
 /* paper, expert, on a phone: the name stands on the darkest water, so its letters are light there. Elsewhere it is paler behind, and dark letters are clearer */

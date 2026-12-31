@@ -23,7 +23,8 @@ for (const touch of [false, true]) for (const [width, height] of sizes) for (con
       if (top) throw new Error(`${sel} lies under ${top}`);
       await at(x, y); await p.waitForTimeout(60); await idle();
     };
-    const level = () => p.textContent('#homeLv').then(s => s.toLowerCase()), home = () => p.evaluate(() => __jl.home), numbers = () => p.evaluate(() => __jl.S.games[__jl.S.level].givens?.join('') ?? __jl.S.games[__jl.S.level].vals.join(''));
+    // the name follows a moment after the press: the fade starts with the next picture the browser draws
+    const level = async () => { await p.waitForFunction(() => document.getElementById('homeLv').textContent.toLowerCase() === __jl.pick); return p.evaluate(() => __jl.pick); }, home = () => p.evaluate(() => __jl.home), numbers = () => p.evaluate(() => __jl.S.games[__jl.S.level].givens?.join('') ?? __jl.S.games[__jl.S.level].vals.join(''));
     await idle(); eq(await level(), 'easy', 'first level');
     await press('#next'); eq(await level(), 'medium', 'next');
     await press('#prev'); eq(await level(), 'easy', 'previous');
